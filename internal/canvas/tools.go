@@ -1125,7 +1125,29 @@ func (c *Canvas) commitText() {
 			return
 		}
 		var repl []document.Item
-		if txt != "" {
+		if n := c.textNow(te); n != nil {
+			repl = append(repl, n)
+		}
+		c.History.Do(c.Doc, &document.Splice{Page: te.page, Layer: te.layer, Old: te.old, New: repl})
+		return
+	}
+	if n := c.textNow(te); n != nil {
+		c.History.Do(c.Doc, &document.AddItem{Page: te.page, Layer: te.layer, Item: n})
+		stats.Count("text")
+	}
+}
+
+// textNow is the item the text being edited makes, as it stands (nil
+// when it's empty).
+func (c *Canvas) textNow(te *textEdit) document.Item {
+	txt := strings.TrimRight(c.editor.Text(), " \n")
+	if txt == "" {
+		return nil
+	}
+	fontAttr := FontAttr(te.family, te.bold, te.italic)
+	if te.old != nil {
+		o := te.old
+		{
 			n := o.Clone()
 			n.SetText(txt)
 			if te.centered {
@@ -1140,12 +1162,10 @@ func (c *Canvas) commitText() {
 				n.SetAttr("x", document.FormatNum(p.X))
 				n.SetAttr("y", document.FormatNum(p.Y))
 			}
-			repl = append(repl, n)
+			return n
 		}
-		c.History.Do(c.Doc, &document.Splice{Page: te.page, Layer: te.layer, Old: te.old, New: repl})
-		return
 	}
-	if txt != "" {
+	{
 		pos := te.pos
 		if te.centered {
 			_, h := measureWrapped(fontAttr, te.size, txt, te.boxW)
@@ -1162,8 +1182,7 @@ func (c *Canvas) commitText() {
 		if te.centered {
 			el.SetAttr("inkWidth", document.FormatNum(te.boxW))
 		}
-		c.History.Do(c.Doc, &document.AddItem{Page: te.page, Layer: te.layer, Item: el})
-		stats.Count("text")
+		return el
 	}
 }
 

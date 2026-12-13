@@ -12,9 +12,11 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/gpu/headless"
+	"gioui.org/io/pointer"
 	"gioui.org/op"
 	"github.com/pion/webrtc/v4"
 
+	"dot/internal/canvas"
 	"dot/internal/document"
 	"dot/internal/live"
 )
@@ -106,6 +108,120 @@ func TestLiveTogether(t *testing.T) {
 	p.Touch()
 	frames("Bob sees Ann's", func() bool { return inkCount(guest.App) == 3 })
 
+	// What Bob sees Ann doing on page 1 that isn't in the notebook yet.
+	working := func() (show, hide int) {
+		r := guest.othersWork()[guest.doc.Pages[0]]
+		return len(r.Show), len(r.Hide)
+	}
+	same := func() bool { // both have the same items on page 1
+		a, b := host.doc.Pages[0].TopLayer().Items, guest.doc.Pages[0].TopLayer().Items
+		if len(a) != len(b) {
+			return false
+		}
+		for i := range a {
+			if document.EncodeItem(a[i]) != document.EncodeItem(b[i]) {
+				return false
+			}
+		}
+		return true
+	}
+	mouse := func(kind pointer.Kind, at f32.Point, down bool) {
+		e := pointer.Event{Kind: kind, Source: pointer.Mouse, Position: at}
+		if down {
+			e.Buttons = pointer.ButtonPrimary
+		}
+		host.r.Queue(e)
+		host.fullFrame(&ops, size, 1)
+	}
+	settle := func() {
+		for range 5 {
+			host.fullFrame(&ops, size, 1)
+			guest.fullFrame(&ops, size, 1)
+			time.Sleep(15 * time.Millisecond)
+		}
+	}
+
+	// While Ann is still drawing, Bob already sees her stroke grow.
+	before := inkCount(guest.App)
+	at := f32.Pt(560, 420)
+	mouse(pointer.Move, at, false)
+	mouse(pointer.Press, at, true)
+	for i := 1; i <= 12; i++ {
+		mouse(pointer.Move, at.Add(f32.Pt(float32(i*8), float32(i%3*4))), true)
+		time.Sleep(10 * time.Millisecond)
+	}
+	p0, show, _ := host.cv.Preview()
+	if p0 == nil || len(show) != 1 {
+		t.Fatal("Ann's drag isn't drawing")
+	}
+	// Where the canvas is in the window: the stroke began under the mouse.
+	first, _ := host.cv.PageToScreen(0, show[0].(*document.Stroke).Points[0])
+	off := at.Sub(first)
+	frames("Bob sees Ann's stroke as she draws", func() bool {
+		n, _ := working()
+		return n == 1 && inkCount(guest.App) == before
+	})
+	mouse(pointer.Release, at.Add(f32.Pt(100, 0)), false)
+	frames("Bob gets Ann's finished stroke, once", func() bool {
+		n, _ := working()
+		return inkCount(guest.App) == before+1 && n == 0
+	})
+	settle()
+	if n, _ := working(); n != 0 || inkCount(guest.App) != before+1 || inkCount(host.App) != before+1 {
+		t.Fatalf("after Ann lifts the pen: Bob has %d strokes and %d being drawn, Ann %d", inkCount(guest.App), n, inkCount(host.App))
+	}
+
+	// Ann moves everything: Bob sees it move, in place of where it was.
+	host.cv.SetTool(canvas.Select)
+	host.cv.SelectAll()
+	host.fullFrame(&ops, size, 1)
+	r, ok := host.cv.SelectionRect()
+	if !ok {
+		t.Fatal("nothing selected")
+	}
+	n := inkCount(host.App)
+	wasFirst := document.EncodeItem(guest.doc.Pages[0].TopLayer().Items[0])
+	grab := f32.Pt(float32(r.Min.X+r.Max.X)/2, float32(r.Min.Y+r.Max.Y)/2).Add(off)
+	mouse(pointer.Move, grab, false)
+	mouse(pointer.Press, grab, true)
+	for i := 1; i <= 8; i++ {
+		mouse(pointer.Move, grab.Add(f32.Pt(float32(i*5), float32(i*3))), true)
+		time.Sleep(10 * time.Millisecond)
+	}
+	frames("Bob sees the selection moving", func() bool {
+		show, hide := working()
+		return show == n && hide == n
+	})
+	shot(t, guest.keyApp(), "live-moving.png")
+	if was := document.EncodeItem(guest.doc.Pages[0].TopLayer().Items[0]); was != wasFirst {
+		t.Fatal("Ann's move is in Bob's notebook before she lets go")
+	}
+	mouse(pointer.Release, grab.Add(f32.Pt(40, 24)), false)
+	frames("Bob gets the move", func() bool { show, _ := working(); return show == 0 && same() })
+	if document.EncodeItem(guest.doc.Pages[0].TopLayer().Items[0]) == wasFirst {
+		t.Fatal("Bob's notebook didn't move")
+	}
+
+	// Ann rubs out her stroke: it goes for Bob as she rubs.
+	host.cv.SetTool(canvas.Eraser)
+	last := host.doc.Pages[0].TopLayer().Items[n-1].(*document.Stroke)
+	pts := last.Points
+	start, _ := host.cv.PageToScreen(0, pts[0])
+	mouse(pointer.Move, start.Add(off), false)
+	mouse(pointer.Press, start.Add(off), true)
+	for _, pt := range pts {
+		q, _ := host.cv.PageToScreen(0, pt)
+		mouse(pointer.Move, q.Add(off), true)
+	}
+	frames("Bob sees the stroke rubbed out before Ann lets go", func() bool { return inkCount(guest.App) < n && same() })
+	end, _ := host.cv.PageToScreen(0, pts[len(pts)-1])
+	mouse(pointer.Release, end.Add(off), false)
+	settle()
+	if !same() {
+		t.Fatal("after rubbing out, Ann and Bob differ")
+	}
+	host.cv.SetTool(canvas.Pen)
+
 	// A page Bob adds shows up for Ann.
 	guest.addPageAtEnd()
 	frames("Ann gets Bob's page", func() bool { return len(host.doc.Pages) == 2 })
@@ -133,14 +249,14 @@ func TestLiveTogether(t *testing.T) {
 	kept := guest.keptPath()
 	host.endLive(true)
 	frames("Bob sees it end", func() bool { return guest.liveUI.s == nil })
-	if guest.liveCopy || guest.path != kept || inkCount(guest.App) != 3 {
+	if guest.liveCopy || guest.path != kept || inkCount(guest.App) != inkCount(host.App) {
 		t.Fatalf("Bob's copy: live %v, at %q (want %q)", guest.liveCopy, guest.path, kept)
 	}
 	if filepath.Base(kept) != "Physics (from Ann).dott" {
 		t.Errorf("saved as %q", filepath.Base(kept))
 	}
 	d, err := document.OpenFile(kept)
-	if err != nil || len(d.Pages[0].TopLayer().Items) != 3 {
+	if err != nil || len(d.Pages[0].TopLayer().Items) != inkCount(host.App) {
 		t.Errorf("the saved copy: %v", err)
 	}
 }

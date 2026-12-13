@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,6 +26,7 @@ import (
 	"gioui.org/widget/material"
 	"golang.org/x/exp/shiny/materialdesign/icons"
 
+	"dot/internal/canvas"
 	"dot/internal/document"
 	"dot/internal/live"
 )
@@ -83,6 +85,8 @@ type liveState struct {
 	cursorPage int
 	cursorPt   f32.Point
 	cursorOn   bool
+	inkSent    canvas.PreviewMark // what's being done here, as last sent
+	inkSeen    map[string]inkSeen // what the others are doing, by person
 
 	// Who this is and the way to dot!'s server: the signed-in person and
 	// the server, unless a test says otherwise.
@@ -183,6 +187,7 @@ func (a *App) liveFrame(gtx C) {
 			}()
 		}
 	}
+	a.cv.Others = a.othersWork
 	a.sendCursor(gtx)
 	if st, why := sess.State(); st == live.Ended {
 		s.s, s.tr, s.doc = nil, nil, nil
@@ -286,22 +291,106 @@ func (a *App) sendCursor(gtx C) {
 		return
 	}
 	i, pt, ok := a.cv.Pointer()
-	if !ok && !s.cursorOn {
+	mark := a.cv.PreviewMark()
+	if !ok && !s.cursorOn && mark == s.inkSent {
 		return
 	}
-	if ok == s.cursorOn && i == s.cursorPage && pt == s.cursorPt {
+	if ok == s.cursorOn && i == s.cursorPage && pt == s.cursorPt && mark == s.inkSent {
 		return
 	}
-	if wait := s.cursorAt.Add(60 * time.Millisecond); gtx.Now.Before(wait) {
-		gtx.Execute(op.InvalidateCmd{At: wait})
-		return
+	// Something finished goes at once, so it isn't seen twice; the rest
+	// at most every 40 ms while something's being done, 60 ms otherwise.
+	busy := mark != (canvas.PreviewMark{})
+	every := 60 * time.Millisecond
+	if busy {
+		every = 40 * time.Millisecond
 	}
-	s.cursorAt, s.cursorPage, s.cursorPt, s.cursorOn = gtx.Now, i, pt, ok
+	if done := !busy && s.inkSent != (canvas.PreviewMark{}); !done {
+		if wait := s.cursorAt.Add(every); gtx.Now.Before(wait) {
+			gtx.Execute(op.InvalidateCmd{At: wait})
+			return
+		}
+	}
+	s.cursorAt, s.cursorPage, s.cursorPt, s.cursorOn, s.inkSent = gtx.Now, i, pt, ok, mark
 	m := live.Msg{T: "cursor", Off: !ok}
 	if ok && i < len(a.doc.Pages) {
 		m.Page, m.X, m.Y = a.doc.Pages[i].ID, pt.X, pt.Y
 	}
+	if busy {
+		if p, show, hide := a.cv.Preview(); p != nil && p.ID != "" {
+			size := 0
+			for _, it := range show {
+				x := document.EncodeItem(it)
+				size += len(x)
+				m.Ink = append(m.Ink, x)
+			}
+			for _, it := range hide {
+				m.Hide = append(m.Hide, s.tr.Hash(it))
+			}
+			m.InkPage = p.ID
+			if size > previewBytes { // too big to send while it moves: it comes when done
+				m.Ink, m.Hide, m.InkPage = nil, nil, ""
+			}
+		}
+	}
 	s.s.Send(m)
+}
+
+// previewBytes is the most a preview of something being done may take.
+const previewBytes = 512 << 10
+
+// inkSeen is what someone is doing, read once from what they sent.
+type inkSeen struct {
+	ink, hide []string
+	page      string
+	p         *document.Page
+	work      canvas.Remote
+}
+
+// othersWork is what the others are doing right now, page by page, for
+// the canvas to show as it happens.
+func (a *App) othersWork() map[*document.Page]canvas.Remote {
+	s := &a.liveUI
+	if s.s == nil || s.tr == nil {
+		return nil
+	}
+	var out map[*document.Page]canvas.Remote
+	for id, m := range s.s.Cursors() {
+		if m.InkPage == "" {
+			delete(s.inkSeen, id)
+			continue
+		}
+		seen, ok := s.inkSeen[id]
+		if !ok || seen.page != m.InkPage || !slices.Equal(seen.ink, m.Ink) || !slices.Equal(seen.hide, m.Hide) || !slices.Contains(a.doc.Pages, seen.p) {
+			seen = inkSeen{ink: m.Ink, hide: m.Hide, page: m.InkPage}
+			for _, p := range a.doc.Pages {
+				if p.ID == m.InkPage {
+					seen.p = p
+				}
+			}
+			if seen.p == nil {
+				continue
+			}
+			for _, x := range m.Ink {
+				if it, err := document.DecodeItem(x); err == nil {
+					seen.work.Show = append(seen.work.Show, it)
+				}
+			}
+			seen.work.Hide = s.tr.Find(seen.p, m.Hide)
+			if s.inkSeen == nil {
+				s.inkSeen = map[string]inkSeen{}
+			}
+			s.inkSeen[id] = seen
+		}
+		if out == nil {
+			out = map[*document.Page]canvas.Remote{}
+		}
+		r := out[seen.p]
+		r.Show = append(r.Show, seen.work.Show...)
+		r.Hide = append(r.Hide, seen.work.Hide...)
+		out[seen.p] = r
+	}
+	return out
 }
 
 // slowStart is said while a room opens: dot!'s server sleeps when no one

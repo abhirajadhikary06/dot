@@ -64,7 +64,8 @@ It reads and writes Xournal++ files, so you can switch back and forth: nothing i
 | 🏠 **Home** | All your notebooks as cards with live previews, plus search (⌘F), rename in place, and move to Trash. **⌘H** saves and brings you back from any notebook. **Keyboard shortcuts** lists every key, and you can change any of them (clashes are caught, with a one-click swap). Home shows which **folder** you're in; click it to switch to another. |
 | 🔎 **Search everything (⌘P)** | One box for the whole app, on Home or in a notebook: any notebook by name, a page like Analytics or the Leaderboard, any setting (it scrolls to it and lights it up), or anything a shortcut does. Typos are fine, and other words work too: “dark mode” finds Theme. Ctrl+P on Windows and Linux. The Keyboard shortcuts page has its own search box. |
 | 🪟 **Many windows** | Each window has its own notebook, undo history and tools (Shift ⌘N). |
-| 🔒 **Offline & private** | No account, no cloud, no telemetry. One app file, notebooks saved where you choose, autosave every 20 s. |
+| 👥 **Live rooms** | Write in one notebook **together, in real time**. Click **Create room** on Home, send the code (WhatsApp, anything), and friends join with **Join room**. Everyone can write; every stroke, shape, moved selection and typed letter shows **as it happens**, with each person's pointer and name. It runs **computer to computer** (WebRTC): dot!'s server only introduces you and never sees the notebook. Guests' copies are saved on their own computer when they leave, and if the host leaves, the others carry on. |
+| 🔒 **Offline & private** | No account needed to write, no cloud, no telemetry. One app file, notebooks saved where you choose, autosave every 20 s. Notebooks never leave your computer, not even in a live room. |
 
 <p align="center">
   <img src="docs/public/images/notes.png" alt="Handwritten notes in dot!: tables, highlights and working" width="425">
@@ -282,13 +283,13 @@ No maker publishes memory figures, so this is what users report. Reports come mo
 - ✅ **PDF export keeps the original pages**: selectable text, clickable links, your choice of quality.
 - ✅ **Your notes are files you own**, in a folder you choose; no hidden storage that keeps growing.
 - ✅ Nine pens including rainbow and glitter, handwriting fonts, stickers, split view and templates: a set none of the other desktop apps here has together.
+- ✅ **Live rooms that stay private:** write together in real time, straight from computer to computer; the notebook is never uploaded anywhere.
 
 **Where others lead, for now**
 - ➡️ **iPad and Android:** Goodnotes, Notability and Noteshelf live there; dot! is for computers with a pen or tablet.
 - ➡️ **Sync across devices:** built into Goodnotes, OneNote and Saber. With dot!, keep your notebook folder in iCloud Drive or Dropbox.
 - ➡️ **Handwriting search and conversion to text:** MyScript is the best at it; Goodnotes and Notability do it too.
 - ➡️ **Layers, LaTeX and audio recording:** in Xournal++, not in dot! yet.
-- ➡️ **Real-time collaboration:** Excalidraw, Freeform and Goodnotes Pro.
 
 ## Install & run
 
@@ -377,6 +378,17 @@ A few habits that help:
 - **Scroll past the last page** to add a new one.
 - **Page setup** (top-right, on hover) lets you choose paper, colors, size and a background image, and **"Use this page as default"** for new notebooks.
 
+### Live rooms
+
+Write in one notebook with friends, each on their own computer. Live rooms need you to be signed in (Settings → Account).
+
+1. **Create room** (Home, left side) starts a room in a new notebook; to share a notebook you already have, open it and choose **Start a room** from the people button (top right). Either way you get a **code** like `K7PQ-3MXA`: copy it and send it any way you like.
+2. Your friend clicks **Join room**, types the code, and the notebook opens for them.
+3. Everyone writes. Strokes, shapes, moving or resizing a selection, erasing and typing show for the others **while you do them**, along with each person's pointer and name. The people button (top right) shows who's in the room.
+4. **Leave** any time: a guest's copy is saved on their computer as `Notebook (from Host).dott`, and **Save a copy…** works whenever you like. The host can **Leave** (the others carry on; the first to join takes over) or **End for everyone**.
+
+How it works: the computers connect **directly** (WebRTC, encrypted). dot!'s server is only a meeting point. It keeps room codes in memory and passes on the few short messages needed to connect, then gets out of the way. It never sees or stores the notebook. A guest stops talking to it as soon as they're connected; the host stops after 10 minutes without edits.
+
 ### Files
 
 | Format | What it is |
@@ -400,6 +412,8 @@ internal/canvas/     pages, zoom/pan, tools, GPU rendering (chunked, culled, cac
 internal/export/     vector PDF writer (embedded fonts), annotated-PDF export, PNG
 internal/pdf/        PDFium (Chrome's PDF engine) via WebAssembly: no C libraries needed
 internal/ui/         Home, tool dock, panels, menus, shortcuts
+internal/live/       live rooms: WebRTC links (pion), syncing notebooks by content hash, host hand-over
+web-server/          accounts, stats, leaderboard and the rooms' meeting point (Go + Gin, Postgres)
 internal/clipboard/  system clipboard images/text (macOS, Windows, Linux)
 internal/trash/      move to Trash / Recycle Bin
 assets/              logo.png (source) + generated icons  ·  ./scripts/make-icons.sh
@@ -417,6 +431,7 @@ Design notes:
   - Rendered PDF pages stay within a memory budget; older ones keep a small stand-in.
   - Home previews of `.xopp` notebooks are cached on disk (in the user cache folder) and shared between windows.
 - **Never blocks:** saving, opening and PDF rendering run in the background. Autosave writes a snapshot, so drawing never pauses.
+- **Live rooms:** every item is named by a hash of its contents, so computers send only what changed (added, removed, reordered). Pictures and PDFs go once each. What you're doing but haven't finished (a stroke, a move, typing) rides along with your pointer every 40 ms, so the others see it happen.
 - **Fonts:** the handwriting fonts are bundled under the SIL Open Font License (see `internal/canvas/fonts/`).
 
 Run the tests with `go test ./...`. They cover ink, shape recognition, file round trips (including real Xournal++ notebooks), PDF export and UI snapshots.

@@ -59,6 +59,14 @@ type Msg struct {
 	X   float32 `json:"x,omitempty"`
 	Y   float32 `json:"y,omitempty"`
 	Off bool    `json:"off,omitempty"`
+	// cursor, while something's being done that isn't in the notebook
+	// yet (a stroke being drawn, a selection moved, text typed): on page
+	// InkPage, the items as they are now (XML), and the hashes of the
+	// notebook's items they stand in for meanwhile. So the others see it
+	// as it happens, not only once it's finished.
+	Ink     []string `json:"ink,omitempty"`
+	Hide    []string `json:"hide,omitempty"`
+	InkPage string   `json:"inkPage,omitempty"`
 }
 
 // PageOp is a page added, removed, or the pages' order.
@@ -152,6 +160,22 @@ func (t *Tracker) hashOf(it document.Item) string {
 	h := HashXML(document.EncodeItem(it))
 	t.hash[it] = h
 	return h
+}
+
+// Hash is an item's name in a live room (a hash of its XML).
+func (t *Tracker) Hash(it document.Item) string { return t.hashOf(it) }
+
+// Find is page p's items with these hashes.
+func (t *Tracker) Find(p *document.Page, hashes []string) []document.Item {
+	var out []document.Item
+	for _, l := range p.Layers {
+		for _, it := range l.Items {
+			if slices.Contains(hashes, t.hashOf(it)) {
+				out = append(out, it)
+			}
+		}
+	}
+	return out
 }
 
 func (t *Tracker) stateOf(p *document.Page) *pageState {

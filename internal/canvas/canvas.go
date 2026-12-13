@@ -238,6 +238,11 @@ type Canvas struct {
 	restyle *restyleState
 	// Sketch draws new shapes hand-drawn.
 	Sketch bool
+	// Others is what other people are doing right now, in a live room,
+	// page by page (see Remote): shown as it happens, before it's done.
+	Others     func() map[*document.Page]Remote
+	remote     map[*document.Page]Remote
+	remoteHide map[document.Item]bool
 	// ShapeCorner rounds new shapes' corners: 0 sharp, 1 as round as they go.
 	ShapeCorner float32
 	// hot: shapes a connector being drawn will stick to (start, end).
@@ -484,7 +489,7 @@ func (c *Canvas) syncPage(p *document.Page) *pageCache {
 	// The visible items, in drawing order: highlighter ink first, under
 	// the rest. On a PDF page it goes in with the paper, below the PDF's
 	// printing (it's redrawn on every edit there anyway).
-	under, items := p.SplitHighlights(func(it document.Item) bool { return c.skip[it] })
+	under, items := p.SplitHighlights(c.hidden)
 	pdfPage := p.Background.Type == "pdf"
 	if !pdfPage {
 		items = append(under, items...)
@@ -707,6 +712,7 @@ func (c *Canvas) Layout(gtx layout.Context) layout.Dimensions {
 	c.animate(gtx)
 	c.updateTransform(gtx)
 	c.handleEvents(gtx)
+	c.takeRemote()
 	c.checkHold(gtx)
 	c.growUnlimited()
 	c.layoutPages() // events may have added pages (the + under the last one)
@@ -751,7 +757,7 @@ func (c *Canvas) Layout(gtx layout.Context) layout.Dimensions {
 		view := document.Rect{Min: f32.Pt(-x0/c.scale, -y0/c.scale),
 			Max: f32.Pt((float32(c.view.X)-x0)/c.scale, (float32(c.view.Y)-y0)/c.scale)}
 		drawn := false
-		if c.scale < rasterBelow && len(c.skip) == 0 && !p.Infinite {
+		if c.scale < rasterBelow && len(c.skip) == 0 && len(c.remoteHide) == 0 && !p.Infinite {
 			if img, sz, ok, retry := c.pageRaster(p, c.scale); ok {
 				k := p.Width / float32(sz.X) // picture px -> page pt
 				it := op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(k, k))).Push(gtx.Ops)
@@ -993,6 +999,7 @@ func (c *Canvas) drawPenDot(gtx layout.Context) {
 // drawOverlay draws live, not-yet-committed content in page coordinates.
 func (c *Canvas) drawOverlay(gtx layout.Context, p *document.Page) {
 	c.drawLasers(gtx, p)
+	c.drawRemote(gtx, p)
 	if c.gPage != p && (c.sel == nil || c.sel.page != p) {
 		return
 	}

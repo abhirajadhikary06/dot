@@ -24,6 +24,71 @@ function Head({ tag, title, body }: { tag: string; title: string; body: string }
   );
 }
 
+// 0.17: live rooms. Ann's page and Bob's, side by side: what Ann writes
+// shows on Bob's while she writes it, and the room's code above.
+const ROOM_STEPS = [
+  ["Create room", "on Home; you get a code like K7PQ-3MXA"],
+  ["Share the code", "WhatsApp, Slack, anything"],
+  ["Join room", "your friend types it: the notebook opens for them"],
+  ["Write together", "strokes, moves and typing show as they happen"],
+  ["Leave any time", "your copy is saved on your own computer"],
+];
+function LiveTile() {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (!inView) return;
+    const t = setTimeout(() => setRound((r) => r + 1), 4600);
+    return () => clearTimeout(t);
+  }, [inView, round]);
+  const ink = "M14 62 C 30 20, 46 20, 52 52 S 76 84, 88 40 S 118 18, 126 56 S 150 78, 168 34";
+  const page = (who: string, color: string, mine: boolean) => (
+    <div style={{ position: "relative", flex: 1, minWidth: 0, borderRadius: 14, overflow: "hidden", background: "#fbf6e4", aspectRatio: "4 / 3",
+      backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 17px, rgba(90,140,210,.35) 17px 18px)",
+      boxShadow: "0 0 0 1px rgba(255,255,255,.08), 0 18px 50px rgba(0,0,0,.45)" }}>
+      <span style={{ position: "absolute", top: 8, left: 10, fontSize: 12, fontWeight: 700, color: "#55546a" }}>{mine ? "Ann's screen" : "Bob's screen"}</span>
+      <svg key={round} viewBox="0 0 180 100" style={{ position: "absolute", inset: "22% 6% 8% 6%", width: "88%", height: "70%" }}>
+        <motion.path d={ink} fill="none" stroke="#1f2a6b" strokeWidth={3} strokeLinecap="round"
+          initial={{ pathLength: 0 }} animate={inView ? { pathLength: 1 } : {}} transition={{ duration: 2.6, ease: "easeInOut", delay: 0.4 }} />
+        <motion.g initial={{ offsetDistance: "0%" }} animate={inView ? { offsetDistance: "100%" } : {}} transition={{ duration: 2.6, ease: "easeInOut", delay: 0.4 }}
+          style={{ offsetPath: `path("${ink}")`, offsetRotate: "0deg" } as React.CSSProperties}>
+          <path d="M0 0 L0 11 L3 8 L5.5 13 L7.2 12.2 L4.8 7.4 L8.5 7.4 Z" fill={color} stroke="#fff" strokeWidth={1} />
+          {!mine && <g transform="translate(8 12)"><rect width="22" height="10" rx="3" fill={color} /><text x="11" y="7.4" fontSize="6.5" fontWeight="700" textAnchor="middle" fill="#fff">{who}</text></g>}
+        </motion.g>
+      </svg>
+    </div>
+  );
+  return (
+    <Tile span={3} minH={320}>
+      <div className="acc-grid">
+        <div>
+          <Head tag="0.17 · LIVE ROOMS" title="Write in one notebook, together, live." body="Open a room, send the code, and your friends write on the same pages with you: every stroke, shape, moved selection and typed letter shows up as it happens, with everyone's pointer and name. It goes straight from computer to computer (WebRTC); dot!'s server only introduces you and never sees the notebook." />
+          <div style={{ display: "grid", gap: 6, marginTop: 16 }}>
+            {ROOM_STEPS.map(([g, what]) => (
+              <div key={g} style={{ fontSize: 14, color: "var(--muted)" }}>
+                <b style={{ color: "var(--text, #ececf1)", fontWeight: 650 }}>{g}</b> · {what}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div ref={ref} style={{ display: "grid", gap: 14 }}>
+          <div style={{ justifySelf: "center", display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", borderRadius: 12, background: "#222329",
+            boxShadow: "0 0 0 1px rgba(255,255,255,.08)" }}>
+            <span style={{ fontSize: 12, color: "#9b9aab" }}>Room code</span>
+            <b style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: 18, letterSpacing: ".08em", color: "#ececf1" }}>K7PQ-3MXA</b>
+            <span className="cap">copy</span>
+          </div>
+          <div style={{ display: "flex", gap: 14 }}>
+            {page("Ann", "#8b5cf6", true)}
+            {page("Ann", "#8b5cf6", false)}
+          </div>
+        </div>
+      </div>
+    </Tile>
+  );
+}
+
 // 0.16: the tablet. A tablet with dot!'s tablet layout (undo at the left,
 // the tools in the middle, the page's buttons at the right), and a pen
 // writing on the page; the gestures beside it.
@@ -323,9 +388,10 @@ export default function WhatsNew() {
         <Reveal>
           <span className="eyebrow">What&apos;s new</span>
           <h2 className="h2">Made for long study sessions.</h2>
-          <p className="lead">dot! on Android tablets, search everything with ⌘P, separate accounts per window, a focus mode that keeps pop-ups away, syncing that stays out of the way, and memory that comes back when you&apos;re done with a PDF.</p>
+          <p className="lead">Live rooms to write together in real time, dot! on Android tablets, search everything with ⌘P, separate accounts per window, a focus mode that keeps pop-ups away, syncing that stays out of the way, and memory that comes back when you&apos;re done with a PDF.</p>
         </Reveal>
         <div className="new-grid" style={{ marginTop: 48 }}>
+          <LiveTile />
           <TabletTile />
           <Search />
           <Accounts />
