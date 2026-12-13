@@ -34,7 +34,7 @@ type keysState struct {
 
 	// A key another action has: what to do about it.
 	conflictFor, conflictWith action
-	pending                   binding
+	pending, conflictOld      binding
 
 	swap, take, cancel, resetAll, close widget.Clickable
 
@@ -89,7 +89,7 @@ func (a *App) setShortcut(id action, b binding) {
 func (a *App) tryShortcut(id action, b binding) {
 	s := &a.keysUI
 	if other, ok := keyOwner(b, id); ok {
-		s.conflictFor, s.conflictWith, s.pending = id, other, b
+		s.conflictFor, s.conflictWith, s.pending, s.conflictOld = id, other, b, keyOf(id)
 		return
 	}
 	s.conflictFor = ""
@@ -173,7 +173,7 @@ func (a *App) shortcutClicks(gtx C) {
 		}
 	}
 	if s.swap.Clicked(gtx) && s.conflictFor != "" {
-		old := keyOf(s.conflictFor)
+		old := s.conflictOld
 		setKey(s.conflictFor, binding{})
 		if _, ok := keyOwner(old, s.conflictWith); ok { // used where that one works
 			old = binding{}

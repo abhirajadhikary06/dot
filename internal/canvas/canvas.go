@@ -1140,10 +1140,7 @@ func (c *Canvas) handleEvents(gtx layout.Context) {
 			c.release(gtx, e)
 			c.zoomRelease(wrote)
 		case pointer.Cancel:
-			if c.gesture != gPan {
-				c.release(gtx, e)
-			}
-			c.gesture = gNone
+			c.cancelGesture()
 			c.zoomRelease(nil)
 		}
 	}

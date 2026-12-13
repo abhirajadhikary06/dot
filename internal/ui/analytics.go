@@ -739,7 +739,7 @@ func (a *App) contributionGrid(gtx C, rg graphRange) D {
 	}
 	s.hoverTip = tip
 	if tip != "" {
-		a.tooltip(gtx, tip, tipAt)
+		a.tooltipClamped(gtx, tip, tipAt, -gridOff.X, gtx.Constraints.Max.X-gridOff.X)
 	}
 	off.Pop()
 	return D{Size: image.Pt(gtx.Constraints.Max.X, labelH+gridSize.Y)}
