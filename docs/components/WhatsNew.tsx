@@ -24,6 +24,132 @@ function Head({ tag, title, body }: { tag: string; title: string; body: string }
   );
 }
 
+// 0.19: tables, and text boxes with bold words, bullets and checklists
+// (the checkboxes here tick, as they do in dot!).
+function TablesTile() {
+  const [done, setDone] = useState([true, false, false]);
+  const tasks = ["Read chapter 4", "Maths homework", "Email Mrs Patel"];
+  const rows = [["Subject", "Teacher", "Room"], ["Maths", "Mrs Patel", "B12"], ["Biology", "Mr Owen", "Lab 3"]];
+  return (
+    <Tile span={2} minH={340}>
+      <div className="acc-grid">
+        <div>
+          <Head tag="0.19 · TABLES & TEXT" title="Tables, lists and checklists." body="⇧⌘T puts a real table on the page: type in a cell, Tab to the next, and rows grow to fit. Text boxes take bold and italic words, bullet lists and checklists you tick with a tap, and wrap to the width you drag." />
+        </div>
+        <div style={{ display: "grid", gap: 14 }}>
+          <div style={{ borderRadius: 12, overflow: "hidden", background: "#fbf6e4", boxShadow: "0 0 0 1px rgba(255,255,255,.08), 0 18px 50px rgba(0,0,0,.45)", padding: 14 }}>
+            <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13.5, color: "#1d1d22" }}>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i} style={{ background: i === 0 ? "rgba(139,92,246,.18)" : "transparent" }}>
+                    {r.map((c, j) => (
+                      <td key={j} style={{ border: "1px solid #b9b4c8", padding: "6px 8px", fontWeight: i === 0 ? 700 : 400 }}>{c}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ borderRadius: 12, background: "#fbf6e4", boxShadow: "0 0 0 1px rgba(255,255,255,.08), 0 18px 50px rgba(0,0,0,.45)", padding: "12px 16px", color: "#1d1d22", fontSize: 14 }}>
+            <div style={{ fontWeight: 800, marginBottom: 6 }}>This week <i style={{ fontWeight: 400 }}>(tap a box)</i></div>
+            {tasks.map((t, i) => (
+              <div key={t} onClick={() => setDone((d) => d.map((v, k) => (k === i ? !v : v)))} style={{ display: "flex", gap: 9, alignItems: "center", cursor: "pointer", padding: "2px 0" }}>
+                <span style={{ width: 15, height: 15, borderRadius: 3, border: "1.8px solid #1d1d22", background: done[i] ? "#1d1d22" : "transparent", display: "grid", placeItems: "center", color: "#fff", fontSize: 11, lineHeight: 1 }}>{done[i] ? "✓" : ""}</span>
+                <span style={{ textDecoration: done[i] ? "line-through" : "none", opacity: done[i] ? 0.5 : 1 }}>{t}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Tile>
+  );
+}
+
+// 0.19: the liquid tool bar melts into a circle while you write, and flows
+// back out; Customise tool bar puts the tools in your order.
+function ToolbarTile() {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref);
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (!inView) return;
+    const t = setTimeout(() => setOpen((o) => !o), open ? 2200 : 1400);
+    return () => clearTimeout(t);
+  }, [inView, open]);
+  const icons = [Lasso, PenLine, Highlighter, Eraser, Hand];
+  return (
+    <Tile minH={340}>
+      <Head tag="0.19 · YOUR TOOL BAR" title="It gets out of the way." body="The liquid tool bar melts into a circle while you write and flows back out when you reach for it. Drag the tools into your order, hide the ones you don't use." />
+      <div ref={ref} style={{ display: "grid", placeItems: "center", height: 120, marginTop: 14 }}>
+        <motion.div animate={{ width: open ? 236 : 44 }} transition={{ type: "spring", stiffness: 260, damping: 17 }}
+          style={{ height: 44, borderRadius: 22, background: "#222329", boxShadow: "0 0 0 1px rgba(255,255,255,.08), 0 14px 40px rgba(0,0,0,.5)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, overflow: "hidden", padding: "0 6px" }}>
+          {open ? icons.map((I, i) => (
+            <motion.span key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.12 + i * 0.03 }}
+              style={{ width: 34, height: 34, borderRadius: 17, display: "grid", placeItems: "center", background: i === 1 ? "#8b5cf6" : "transparent", color: "#ececf1", flex: "none" }}>
+              <I size={17} />
+            </motion.span>
+          )) : (
+            <span style={{ width: 34, height: 34, borderRadius: 17, display: "grid", placeItems: "center", background: "#8b5cf6", color: "#fff", flex: "none" }}><PenLine size={17} /></span>
+          )}
+        </motion.div>
+      </div>
+    </Tile>
+  );
+}
+
+// 0.18: graphs of formulas, flat or in 3D.
+function GraphsTile() {
+  const w = 300, h = 170;
+  const px = (x: number) => ((x + 6.5) / 13) * w;
+  const py = (y: number) => h / 2 - y * 26;
+  const curve = (f: (x: number) => number) =>
+    Array.from({ length: 161 }, (_, i) => { const x = -6.5 + (13 * i) / 160; return `${i ? "L" : "M"}${px(x).toFixed(1)} ${py(f(x)).toFixed(1)}`; }).join(" ");
+  return (
+    <Tile span={2} minH={320}>
+      <div className="acc-grid">
+        <div>
+          <Head tag="0.18 · GRAPHS" title="Type a formula, get a graph." body="⇧G: write sin(x), x² − 3, √x or a curve (cos t, sin t) as on paper, and a graph lands on the page as ink. Or switch to 3D: surfaces like sin(x)cos(y), turned to the angle you drag them to. Offline, no AI." />
+        </div>
+        <div style={{ borderRadius: 12, background: "#fff", boxShadow: "0 0 0 1px rgba(255,255,255,.08), 0 18px 50px rgba(0,0,0,.45)", padding: 10 }}>
+          <svg viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", display: "block" }}>
+            {Array.from({ length: 14 }, (_, i) => <line key={`v${i}`} x1={px(i - 6)} x2={px(i - 6)} y1={0} y2={h} stroke="#e3e5ec" />)}
+            {Array.from({ length: 7 }, (_, i) => <line key={`h${i}`} y1={py(i - 3)} y2={py(i - 3)} x1={0} x2={w} stroke="#e3e5ec" />)}
+            <line x1={0} x2={w} y1={py(0)} y2={py(0)} stroke="#1d1d22" />
+            <line x1={px(0)} x2={px(0)} y1={0} y2={h} stroke="#1d1d22" />
+            <path d={curve(Math.sin)} fill="none" stroke="#2563eb" strokeWidth={2.2} />
+            <path d={curve((x) => x * x / 6 - 2)} fill="none" stroke="#e11d48" strokeWidth={2.2} />
+            <text x={8} y={16} fontSize={11} fill="#2563eb">y = sin(x)</text>
+            <text x={8} y={30} fontSize={11} fill="#e11d48">y = x²/6 − 2</text>
+          </svg>
+        </div>
+      </div>
+    </Tile>
+  );
+}
+
+// 0.18: a ruler, a set square and a protractor to draw along.
+function GeometryTile() {
+  return (
+    <Tile minH={320}>
+      <Head tag="0.18 · GEOMETRY" title="Rule straight lines." body="A ruler, a set square and a protractor lie on the page: start a stroke near an edge and it follows it, dead straight or exactly round, with the length or angle shown." />
+      <svg viewBox="0 0 240 120" style={{ width: "100%", marginTop: 16 }}>
+        <g transform="rotate(-12 120 60)">
+          <rect x={14} y={58} width={212} height={30} rx={3} fill="rgba(243,245,250,.9)" stroke="#8a8fa3" />
+          {Array.from({ length: 43 }, (_, i) => <line key={i} x1={18 + i * 5} x2={18 + i * 5} y1={58} y2={58 + (i % 10 === 0 ? 11 : i % 5 === 0 ? 8 : 4)} stroke="#2a2d38" />)}
+          <line x1={18} y1={53} x2={178} y2={53} stroke="#8b5cf6" strokeWidth={2.4} strokeLinecap="round" />
+          <rect x={150} y={30} width={50} height={16} rx={8} fill="#222329" />
+          <text x={175} y={41.5} fontSize={9} fill="#fff" textAnchor="middle">8.0 cm</text>
+        </g>
+        <path d="M16 116 A 46 46 0 0 1 108 116 Z" fill="rgba(243,245,250,.85)" stroke="#8a8fa3" />
+        {Array.from({ length: 19 }, (_, i) => {
+          const a = Math.PI + (i / 18) * Math.PI, r = 46;
+          return <line key={i} x1={62 + r * Math.cos(a)} y1={116 + r * Math.sin(a)} x2={62 + (r - (i % 9 === 0 ? 9 : 5)) * Math.cos(a)} y2={116 + (r - (i % 9 === 0 ? 9 : 5)) * Math.sin(a)} stroke="#2a2d38" />;
+        })}
+      </svg>
+    </Tile>
+  );
+}
+
 // 0.17: live rooms. Ann's page and Bob's, side by side: what Ann writes
 // shows on Bob's while she writes it, and the room's code above.
 const ROOM_STEPS = [
@@ -388,9 +514,13 @@ export default function WhatsNew() {
         <Reveal>
           <span className="eyebrow">What&apos;s new</span>
           <h2 className="h2">Made for long study sessions.</h2>
-          <p className="lead">Live rooms to write together in real time, dot! on Android tablets, search everything with ⌘P, separate accounts per window, a focus mode that keeps pop-ups away, syncing that stays out of the way, and memory that comes back when you&apos;re done with a PDF.</p>
+          <p className="lead">Tables, checklists and formatted text, a tool bar that gets out of the way and fits how you work, graphs of any formula in 2D and 3D, a ruler and protractor to draw along, live rooms to write together, dot! on Android, and search for everything with ⌘P.</p>
         </Reveal>
         <div className="new-grid" style={{ marginTop: 48 }}>
+          <TablesTile />
+          <ToolbarTile />
+          <GraphsTile />
+          <GeometryTile />
           <LiveTile />
           <TabletTile />
           <Search />

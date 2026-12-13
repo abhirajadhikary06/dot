@@ -70,7 +70,7 @@ export default function Hero() {
           style={{ margin: "26px auto 0" }}
         >
           A fast, free handwriting notebook for Mac, Windows, Linux and Android tablets and phones. Nine pens with real pressure, diagrams that snap,
-          PDFs you can write on, and a Leaderboard for the hours you put in. It opens your Xournal++ notebooks as they are.
+          graphs and tables, PDFs you can write on, and a Leaderboard for the hours you put in. It opens your Xournal++ notebooks as they are.
         </motion.p>
 
         <motion.div

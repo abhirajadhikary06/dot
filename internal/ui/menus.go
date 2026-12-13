@@ -239,7 +239,7 @@ func menus(st menuState, native bool) []menubar.Menu {
 	}
 
 	insert := []menubar.Item{act("Page", actAddPage), act("Duplicate of This Page", actCopyPage), sep, act("Image…", actInsImage),
-		act("PDF Pages…", actInsPDF), act("Picture as a New Page…", actInsPicPage), act("Graph…", actGraph), sep, act("Sticker", actStickers), act("Link…", actLink)}
+		act("PDF Pages…", actInsPDF), act("Picture as a New Page…", actInsPicPage), act("Graph…", actGraph), act("Table", actTable), sep, act("Sticker", actStickers), act("Link…", actLink)}
 
 	var tools []menubar.Item
 	for _, t := range []struct {

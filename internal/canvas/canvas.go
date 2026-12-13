@@ -278,7 +278,8 @@ type Canvas struct {
 	follow               *edgeGuide
 	instGrab             f32.Point
 	instFrom, instAngle0 float32
-	instDp               float32 // px per dp, as last drawn
+	instDp               float32    // px per dp, as last drawn
+	tdrag                *tableDrag // a table border being dragged (table.go)
 	clipboard            []document.Item
 
 	caches map[*document.Page]*pageCache
@@ -321,6 +322,8 @@ const (
 	gShape
 	gErase
 	gCrop
+	gTextBox     // dragging out a text box that wraps
+	gTableBorder // dragging a table's column or row border
 	gBend
 	gLaser
 	gInstMove   // moving the ruler (or set square, protractor)
@@ -847,6 +850,14 @@ func (c *Canvas) cursor() pointer.Cursor {
 		return pointer.CursorPointer
 	case c.SpacePan || c.Tool == Hand:
 		return pointer.CursorGrab
+	case c.gesture == gTableBorder:
+		if c.tdrag != nil && c.tdrag.row {
+			return pointer.CursorRowResize
+		}
+		return pointer.CursorColResize
+	case c.gesture == gNone && c.tableHover():
+		cur, _ := c.tableCursor()
+		return cur
 	case c.gesture == gNone && c.instHover():
 		cur, _ := c.instCursor()
 		return cur
@@ -1028,6 +1039,8 @@ func (c *Canvas) drawOverlay(gtx layout.Context, p *document.Page) {
 			DrawItem(gtx.Ops, carried(c.bend.label, c.bend.old, c.bend.cur))
 		}
 	}
+	c.drawTextBoxDrag(gtx.Ops, p)
+	c.drawTableDrag(gtx.Ops, p)
 	c.drawHot(gtx, p)
 	if c.gesture == gLasso && c.gPage == p && c.SelectBox && len(c.lasso) == 4 {
 		var path clip.Path

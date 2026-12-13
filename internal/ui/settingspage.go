@@ -48,6 +48,7 @@ type settingsState struct {
 	eraseWhole, erasePrecise                widget.Clickable
 	penDot, penCross                        widget.Clickable
 	art, labels, askTrash, keepButtons      widget.Bool
+	liquid                                  widget.Bool
 	backup, clearRecent                     widget.Clickable
 	backing                                 bool      // a backup is being made
 	library                                 string    // "15 files, 120 MB. "
@@ -188,6 +189,9 @@ func (a *App) settingsClicks(gtx C) {
 	if s.backup.Clicked(gtx) {
 		a.backUp()
 	}
+	if a.barUI.edit.Clicked(gtx) {
+		a.openBarPanel()
+	}
 	if s.clearRecent.Clicked(gtx) {
 		a.cfg.Recent = nil
 		keep()
@@ -198,7 +202,7 @@ func (a *App) settingsClicks(gtx C) {
 		w   *widget.Bool
 		off *bool
 	}{{&s.motion, &motionOff}, {&s.badges, &a.cfg.NoBadgePops}, {&s.hint, &a.cfg.NoFocusHint}, {&s.updates, &a.cfg.NoUpdateCheck},
-		{&s.art, &a.cfg.NoPenArt}, {&s.labels, &a.cfg.NoFileLabels}, {&s.askTrash, &a.cfg.NoTrashAsk}} {
+		{&s.art, &a.cfg.NoPenArt}, {&s.labels, &a.cfg.NoFileLabels}, {&s.askTrash, &a.cfg.NoTrashAsk}, {&s.liquid, &a.cfg.PlainToolbar}} {
 		if b.w.Update(gtx) {
 			*b.off = !b.w.Value
 			keep()
@@ -423,6 +427,8 @@ func (a *App) settingsView(gtx C) D {
 		{"Eraser removes", "", pick(segment{&s.eraseWhole, "Whole strokes", a.cv.EraserMode == canvas.EraseStroke}, segment{&s.erasePrecise, "Only what it touches", a.cv.EraserMode == canvas.ErasePartial})},
 		{"Pen pointer", "What the pen and highlighter show.", pick(segment{&s.penDot, "Dot", !a.cv.PenCrosshair}, segment{&s.penCross, "System cursor", a.cv.PenCrosshair})},
 		{"Keep buttons in view", "Undo, pages and the rest don't hide in the corners.", on(&s.keepButtons, "Keep buttons in view")},
+		{"Liquid tool bar", "The tool bar melts into a circle while you write, and flows back out when you need it. Off: the normal tool bar.", on(&s.liquid, "Liquid tool bar")},
+		{"Customise tool bar", "Put the tools in your order, and hide the ones you don't use.", button(&a.barUI.edit, gSetup, "Customise…")},
 	}}
 	notify := group{iconGlyph(icons.SocialNotifications), "Notifications", []setting{
 		{"Badges and levels", "A card when you earn one. Focus mode always hides them.", on(&s.badges, "Badges and levels")},

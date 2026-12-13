@@ -516,3 +516,14 @@ func (c *Canvas) bubble(gtx layout.Context, at f32.Point, s string) {
 	l.Layout(g)
 	t.Pop()
 }
+
+// Drawing reports whether a pen, finger or mouse is at work on the page
+// (writing, erasing, drawing a shape, selecting…), not just scrolling
+// or moving an instrument: the tool bar gets out of the way meanwhile.
+func (c *Canvas) Drawing() bool {
+	switch c.gesture {
+	case gNone, gPan, gInstMove, gInstRotate:
+		return false
+	}
+	return true
+}

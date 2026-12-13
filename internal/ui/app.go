@@ -455,6 +455,8 @@ type App struct {
 	linkUI                                 linkState
 	graphUI                                graphState   // Insert › Graph (graphdlg.go)
 	instBar                                instBarState // the ruler · set square · protractor button (instbar.go)
+	barUI                                  barState     // Customise tool bar (custombar.go)
+	morph                                  dockMorph    // the tool bar melting into a circle while you write (dockmorph.go)
 	findUI                                 findState
 	liveUI                                 liveState    // working on the notebook with others
 	liveCopy                               bool         // the notebook is someone else's, from a session: not saved by itself
@@ -503,6 +505,8 @@ type App struct {
 	selCrop, cropDone, cropCancel                                    widget.Clickable
 	panelFont, fmtFont                                               fontDrop
 	boldBtn, italicBtn, fmtBold, fmtItalic, fmtSmaller, fmtBigger    widget.Clickable
+	fmtList, fmtTask                                                 widget.Clickable // the text's lists
+	tblAddRow, tblAddCol, tblDelRow, tblDelCol, tblHeader            widget.Clickable // a selected table's bar
 	fmtColors                                                        [6]widget.Clickable
 	recent                                                           [8]widget.Clickable
 	colors                                                           [16]widget.Clickable
@@ -1523,6 +1527,7 @@ func (a *App) redo() {
 
 func (a *App) layout(gtx C) {
 	canvas.NoMotion = motionOff // Settings can change it any time
+	plainDock = a.cfg.PlainToolbar
 	a.pageChanges()
 	// Each window has its own material theme: keep it on the app's theme.
 	a.th.Palette.Fg, a.th.Palette.Bg = cText, cSurface
@@ -1573,6 +1578,7 @@ func (a *App) layout(gtx C) {
 			a.tour(gtx)
 		}
 		a.shortcutsSheet(gtx)
+		a.barPanel(gtx)
 		a.palette(gtx)
 		a.enter.home, a.enter.seen = true, true
 		return
@@ -1623,6 +1629,7 @@ func (a *App) layout(gtx C) {
 	a.pngExportDialog(gtx)
 	a.linkDialog(gtx)
 	a.graphDialog(gtx)
+	a.barPanel(gtx)
 	a.palette(gtx)
 }
 
@@ -1930,7 +1937,9 @@ func (a *App) handleKeys(gtx C) {
 		case e.Name == key.NameEscape && a.focus:
 			a.focus = false
 		case e.Name == key.NameEscape:
-			if a.showMenu || a.showHelp || a.showStyle {
+			if a.instBar.open { // the instruments' row closes first
+				a.instBar.open = false
+			} else if a.showMenu || a.showHelp || a.showStyle {
 				a.showMenu, a.showStyle = false, false
 				a.closeShortcuts()
 			} else {
@@ -1966,6 +1975,9 @@ func (a *App) runAction(gtx C, act action) {
 		a.cv.ShowInstrument(canvas.Protractor)
 	case actGraph:
 		a.openGraphDialog(gtx)
+	case actTable:
+		a.cv.InsertTable(3, 3)
+		stats.Count("table")
 	case actPalette:
 		a.openPalette()
 	case actSettings:

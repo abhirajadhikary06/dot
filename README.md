@@ -84,6 +84,9 @@ I take my notes in **Xournal++**. It's a great, honest, open-source app: it hand
 | 🪟 **Windows & split view** | Each window has its own notebook, undo and tools (⇧⌘N), and **split view** puts two notebooks side by side, e.g. a PDF and your notes. |
 | 📈 **2D & 3D graphs** | **⇧G** (Insert › Graph): type formulas as on paper and a real graph lands on the page as ink you can move, resize and write on. **2D:** `sin(x)`, `x² − 3`, `√x`, `|x|`, lines `x = 2`, curves `(cos t, sin t)`. **3D:** surfaces `sin(x)cos(y)`, planes `x = 1`, curves `(cos t, sin t, t)`, shaded and seen from the angle you **drag it to** in the preview, then inserted as one flat picture of that view. Several in one graph, each in its own colour. Select a graph and choose **Edit graph** to change it. Works offline. |
 | 📐 **Ruler, set square & protractor** | The ruler button on the tool bar (or **⇧R / ⇧T / ⇧A**) puts a 15 cm ruler, a 45° set square or a protractor on the page. Drag to move, turn by its knob (clicks to 15° steps); start a stroke near an edge and it follows it, dead straight or exactly round, showing the length or angle as you draw. |
+| 📝 **Formatted text** | Text boxes take **bold** and *italic* words, bullet lists and **checklists** you tick with a tap (type `**bold**`, `*italic*`, `- `, `[ ] `, or use the buttons). Drag with the Text tool for a box that wraps. Exports to PDF and SVG as shown. |
+| 🗂️ **Tables** | **⇧⌘T** (Insert › Table): a real grid with a header row. Click a cell with the Text tool (or double-click it) and type, **Tab** to the next cell; rows grow to fit and text wraps. Add or remove rows and columns from its bar, drag a border to resize a column or row. |
+| 🧰 **Your tool bar** | Settings › **Customise tool bar**: drag the tools into your order and hide the ones you don't use. Choose the **liquid** tool bar (it melts away while you write) or the normal one. |
 | 👥 **Live rooms** | Write in one notebook **together, in real time**, each on your own computer. Strokes, shapes and typing show **as they happen**. See [Live rooms](#live-rooms). |
 | 📊 **Analytics & badges** | Your writing time, streaks, most-used tools, badges and levels, all kept on your computer. Sign in (optional) to back them up and join the leaderboard. |
 | ⌨️ **Shortcuts your way** | Change any shortcut; clashes are caught, with a one-click swap. |
@@ -155,6 +158,7 @@ Once installed, dot! updates itself: click **Update** when a new version is out.
 | **⌘P** | Search everything |
 | **⌘ + scroll, pinch** | Zoom; two-finger double-tap = smart zoom |
 | **⇧G** | Insert a 2D or 3D graph |
+| **⇧⌘T** | Insert a table (Tab moves cell to cell) |
 | **⇧R / ⇧T / ⇧A** | Ruler · set square · protractor (again to put it away) |
 | **F** | Focus mode |
 | **?** | All shortcuts |

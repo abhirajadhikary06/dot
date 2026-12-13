@@ -98,6 +98,7 @@ const (
 	actStickers   action = "stickers"
 	actSplit      action = "splitView"
 	actGraph      action = "insertGraph"
+	actTable      action = "insertTable"
 	actRuler      action = "ruler"
 	actSetSquare  action = "setSquare"
 	actProtractor action = "protractor"
@@ -230,6 +231,7 @@ var actionDefs = []actionDef{
 	{actInsPDF, "Insert & export", "Insert PDF pages…", kb(kSC|kShift, "P")},
 	{actInsPicPage, "Insert & export", "Picture as a new page…", kb(kSC|kShift, "M")},
 	{actGraph, "Insert & export", "Graph of a formula…", kb(kShift, "G")},
+	{actTable, "Insert & export", "Table", kb(kSC|kShift, "T")},
 	{actExportPNG, "Insert & export", "Export the page as PNG…", kb(kSC|kShift, "E")},
 	{actStickers, "Insert & export", "Stickers", kb(kShift, "K")},
 	{actMenu, "Insert & export", "Open the menu", kb(0, "M")},

@@ -101,6 +101,7 @@ func (a *App) toolActive(t canvas.Tool) bool {
 // handleClicks applies every button press for this frame before layout.
 func (a *App) handleClicks(gtx C) {
 	a.instClicks(gtx)
+	a.morphClicks(gtx)
 	cv := a.cv
 	for i := range a.tools {
 		if a.tools[i].Clicked(gtx) {
@@ -301,13 +302,21 @@ func (a *App) handleClicks(gtx C) {
 	if !cv.Editing() {
 		a.fmtFont.open = false
 	}
-	if a.boldBtn.Clicked(gtx) || a.fmtBold.Clicked(gtx) {
+	// B and I while typing: the selected words if there are some (marked
+	// **bold**, *italic*), else the whole box, as before.
+	if a.boldBtn.Clicked(gtx) || a.fmtBold.Clicked(gtx) && !cv.FormatText("bold") {
 		bold = !bold
 		restyle()
 	}
-	if a.italicBtn.Clicked(gtx) || a.fmtItalic.Clicked(gtx) {
+	if a.italicBtn.Clicked(gtx) || a.fmtItalic.Clicked(gtx) && !cv.FormatText("italic") {
 		italic = !italic
 		restyle()
+	}
+	if a.fmtList.Clicked(gtx) {
+		cv.FormatText("bullet")
+	}
+	if a.fmtTask.Clicked(gtx) {
+		cv.FormatText("task")
 	}
 	if a.fmtSmaller.Clicked(gtx) {
 		size = max(6, size-2)
@@ -380,6 +389,16 @@ func (a *App) handleClicks(gtx C) {
 	// clicks nobody has handled yet.
 	if a.graphUI.edit.Clicked(gtx) && !a.graphUI.on {
 		a.openGraphDialog(gtx)
+	}
+	for _, b := range []struct {
+		c interface {
+			Clicked(C) bool
+		}
+		op string
+	}{{&a.tblAddRow, "addRow"}, {&a.tblAddCol, "addCol"}, {&a.tblDelRow, "delRow"}, {&a.tblDelCol, "delCol"}, {&a.tblHeader, "header"}} {
+		if b.c.Clicked(gtx) {
+			cv.TableOp(b.op)
+		}
 	}
 	if a.selDup.Clicked(gtx) {
 		cv.DuplicateSelection()

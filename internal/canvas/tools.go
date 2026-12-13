@@ -48,6 +48,20 @@ func (c *Canvas) press(gtx layout.Context, e pointer.Event) {
 		}
 		return
 	}
+	if c.Tool == Select { // a table's border: drag it to resize the column or row
+		if page, pt, ok := c.pageAt(e.Position); ok {
+			if d, ok := tableBorderAt(page, pt, 4/c.scale); ok {
+				c.tdrag, c.gesture, c.gPage, c.gStart = d, gTableBorder, page, pt
+				return
+			}
+		}
+	}
+	if c.Tool != Eraser && c.Tool != Laser {
+		if page, pt, ok := c.pageAt(e.Position); ok && c.toggleTaskAt(page, pt) {
+			c.gesture = gNone // a checkbox in a text box, ticked
+			return
+		}
+	}
 	double := e.Time-c.lastTap < 400*time.Millisecond && hypot(e.Position.Sub(c.lastTapAt)) < 8
 	c.lastTap, c.lastTapAt = e.Time, e.Position
 	if double && (c.Tool == Select || c.Tool == Shape) {
@@ -167,7 +181,11 @@ func (c *Canvas) press(gtx layout.Context, e pointer.Event) {
 		c.gesture = gLaser
 		c.lasers = append(c.lasers, laserStroke{page: page, pts: []f32.Point{pt}})
 	case Text:
-		c.startText(page, pt)
+		if c.textTargetAt(page, pt) {
+			c.startText(page, pt) // a text box, or a shape or arrow to label
+		} else {
+			c.gesture = gTextBox // a new box: a click, or a drag to set its width
+		}
 	case Select:
 		c.ClearSelection()
 		c.gesture, c.lasso = gLasso, append(c.lasso[:0], pt)
@@ -184,6 +202,16 @@ func (c *Canvas) drag(gtx layout.Context, e pointer.Event) {
 	}
 	pt := c.local(c.gPage, e.Position)
 	switch c.gesture {
+	case gTextBox:
+		c.gLast = pt
+	case gTableBorder:
+		if d := c.tdrag; d != nil {
+			if d.row {
+				d.delta = pt.Y - c.gStart.Y
+			} else {
+				d.delta = pt.X - c.gStart.X
+			}
+		}
 	case gInstMove, gInstRotate:
 		c.instDrag(pt)
 	case gInk:
@@ -336,6 +364,10 @@ func (c *Canvas) release(gtx layout.Context, e pointer.Event) {
 		c.bake()
 	case gCrop:
 		c.crop.handle = -1
+	case gTextBox:
+		c.finishTextBox()
+	case gTableBorder:
+		c.finishTableDrag()
 	}
 	c.gesture, c.live, c.gPage, c.hot, c.guides, c.follow = gNone, nil, nil, [2]*document.Stroke{}, nil, nil
 }
@@ -343,7 +375,7 @@ func (c *Canvas) release(gtx layout.Context, e pointer.Event) {
 // cancelGesture discards an in-progress gesture (e.g. on pointer.Cancel)
 // without committing unfinished ink, shapes, bends, or connectors.
 func (c *Canvas) cancelGesture() {
-	c.follow = nil
+	c.follow, c.tdrag = nil, nil
 	switch c.gesture {
 	case gBend:
 		if c.bend != nil {
@@ -1081,11 +1113,20 @@ type textEdit struct {
 	mid     f32.Point
 	center  f32.Point
 	boxW    float32
+	// rich: a formatted box (bold, lists, tasks); wrap: its width, or 0.
+	rich bool
+	wrap float32
+	// cell: typing in a table's cell (table.go).
+	cell *cellEdit
 }
 
 func (c *Canvas) startText(page *document.Page, pt f32.Point) {
+	if ref, row, col, ok := cellAt(page, pt); ok { // in a table: type in its cell
+		c.startCellEdit(ref, row, col)
+		return
+	}
 	te := &textEdit{page: page, size: c.TextSize, color: c.PenColor, layer: page.TopLayer(), focus: true,
-		family: c.TextFont, bold: c.TextBold, italic: c.TextItalic}
+		family: c.TextFont, bold: c.TextBold, italic: c.TextItalic, rich: true}
 	for li := len(page.Layers) - 1; li >= 0 && te.old == nil; li-- {
 		l := page.Layers[li]
 		for i := len(l.Items) - 1; i >= 0; i-- {
@@ -1103,6 +1144,7 @@ func (c *Canvas) startText(page *document.Page, pt f32.Point) {
 		te.pos = f32.Pt(te.old.Float("x"), te.old.Float("y"))
 		te.size, te.color = te.old.Float("size"), te.old.Color()
 		te.family, te.bold, te.italic = ParseFont(te.old.Attr("font"))
+		te.rich, te.wrap = document.IsRich(te.old), te.old.Float(document.WrapAttr)
 		if te.old.Attr("inkBg") != "" {
 			w, h := measureText(te.old.Attr("font"), te.size, te.old.Text())
 			te.onArrow, te.mid = true, te.pos.Add(f32.Pt(w/2, h/2))
@@ -1124,9 +1166,11 @@ func (c *Canvas) startText(page *document.Page, pt f32.Point) {
 		te.pos = pt.Sub(f32.Pt(0, te.size*0.6))
 		c.editor.SetText("")
 		if a := c.arrowAt(page, pt); a != nil { // on a line or arrow: label its middle
+			te.rich = false // a label stays plain
 			te.onArrow, te.mid = true, arrowMid(a)
 			te.pos = te.mid.Sub(f32.Pt(0, te.size*0.6))
 		} else if s, _, ok := c.shapeAt(page, pt); ok { // typing in a box: label it
+			te.rich = false
 			c.labelIn(te, s)
 		}
 	}
@@ -1169,12 +1213,17 @@ func (c *Canvas) commitText() {
 		return
 	}
 	txt := strings.TrimRight(c.editor.Text(), " \n")
+	if te.cell != nil {
+		c.commitCell(te, txt)
+		return
+	}
 	fontAttr := FontAttr(te.family, te.bold, te.italic)
 	if te.old != nil {
 		delete(c.skip, te.old)
 		te.page.Touch()
 		o := te.old
-		if txt == o.Text() && fontAttr == o.Attr("font") && te.size == o.Float("size") && te.color == o.Color() {
+		if txt == o.Text() && fontAttr == o.Attr("font") && te.size == o.Float("size") && te.color == o.Color() &&
+			te.rich == document.IsRich(o) {
 			return
 		}
 		var repl []document.Item
@@ -1210,6 +1259,9 @@ func (c *Canvas) textNow(te *textEdit) document.Item {
 			n.SetAttr("font", fontAttr)
 			n.SetAttr("size", document.FormatNum(te.size))
 			n.SetAttr("color", document.ColorString(te.color))
+			if te.rich {
+				n.SetAttr(document.RichAttr, "1")
+			}
 			if te.onArrow {
 				p := centredAt(te.mid, fontAttr, te.size, txt)
 				n.SetAttr("x", document.FormatNum(p.X))
@@ -1235,6 +1287,12 @@ func (c *Canvas) textNow(te *textEdit) document.Item {
 		if te.centered {
 			el.SetAttr("inkWidth", document.FormatNum(te.boxW))
 		}
+		if te.rich {
+			el.SetAttr(document.RichAttr, "1")
+			if te.wrap > 0 {
+				el.SetAttr(document.WrapAttr, document.FormatNum(te.wrap))
+			}
+		}
 		return el
 	}
 }
@@ -1249,14 +1307,24 @@ func (c *Canvas) layoutEditor(gtx layout.Context) {
 		stats.Active(gtx.Now)
 	}
 	for {
-		ev, ok := gtx.Event(key.Filter{Focus: &c.editor, Name: key.NameEscape})
+		ev, ok := gtx.Event(key.Filter{Focus: &c.editor, Name: key.NameEscape},
+			key.Filter{Focus: &c.editor, Name: key.NameTab, Optional: key.ModShift})
 		if !ok {
 			break
 		}
-		if e, ok := ev.(key.Event); ok && e.State == key.Press {
-			c.commitText()
-			return
+		e, ok := ev.(key.Event)
+		if !ok || e.State != key.Press {
+			continue
 		}
+		if e.Name == key.NameTab { // in a table: on to the next cell (Shift: back)
+			if te.cell != nil {
+				c.nextCell(e.Modifiers.Contain(key.ModShift))
+				return
+			}
+			continue
+		}
+		c.commitText()
+		return
 	}
 	at := c.toScreen(te.page, te.pos)
 	gtx.Constraints.Min = image.Point{}
@@ -1264,8 +1332,14 @@ func (c *Canvas) layoutEditor(gtx layout.Context) {
 	if te.centered {
 		w := int(te.boxW * c.scale)
 		gtx.Constraints.Min.X, gtx.Constraints.Max.X = w, w
+	} else if te.wrap > 0 { // a box that wraps: the editor wraps at its width too
+		w := int(te.wrap * c.scale)
+		gtx.Constraints.Min.X, gtx.Constraints.Max.X = w, w
 	}
 	ed := material.Editor(c.Theme, &c.editor, "Type here…")
+	if te.rich && c.editor.Len() == 0 {
+		ed.Hint = "Type here… **bold**, *italic*, - list, [ ] task"
+	}
 	if te.centered {
 		ed.Editor.Alignment = text.Middle
 		ed.Hint = ""

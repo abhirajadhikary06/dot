@@ -151,6 +151,10 @@ func svgText(s *strings.Builder, e *document.RawElement) {
 		size = 12
 	}
 	fam, bold, italic := canvas.ParseFont(e.Attr("font"))
+	if document.IsRich(e) && e.Attr("inkBg") == "" && e.Float("inkWidth") == 0 {
+		svgRich(s, e, size)
+		return
+	}
 	style := fmt.Sprintf(`font-family="%s" font-size="%s"`, xmlEscape(fam), f(size))
 	if bold {
 		style += ` font-weight="bold"`
@@ -164,6 +168,43 @@ func svgText(s *strings.Builder, e *document.RawElement) {
 		fmt.Fprintf(s, `<tspan x="%s" y="%s">%s</tspan>`, f(x+ln.dx), f(y+size*0.9+float32(i)*size*1.15), xmlEscape(ln.text))
 	}
 	s.WriteString("</text>\n")
+}
+
+// svgRich writes a formatted text box from the screen's layout.
+func svgRich(s *strings.Builder, e *document.RawElement, size float32) {
+	x, y := e.Float("x"), e.Float("y")
+	fam, boxBold, boxItalic := canvas.ParseFont(e.Attr("font"))
+	lay := canvas.LayoutRich(e, canvas.MeasureLine)
+	fmt.Fprintf(s, `<g%s>`+"\n", svgRotate(e))
+	for _, r := range lay.Runs {
+		style := fmt.Sprintf(`font-family="%s" font-size="%s"`, xmlEscape(fam), f(size))
+		if boxBold || r.Bold {
+			style += ` font-weight="bold"`
+		}
+		if boxItalic || r.Italic {
+			style += ` font-style="italic"`
+		}
+		if r.Done {
+			style += ` text-decoration="line-through" opacity="0.5"`
+		}
+		fmt.Fprintf(s, `<text x="%s" y="%s" %s %s>%s</text>`+"\n", f(x+r.X), f(y+r.Y+size*0.9), style, svgColor(e.Color()), xmlEscape(r.Text))
+	}
+	col := svgColor(e.Color())
+	for _, mk := range lay.Marks {
+		sz, mx, my := mk.Size, x+mk.X, y+mk.Y
+		switch mk.Kind {
+		case document.BulletLine:
+			fmt.Fprintf(s, `<circle cx="%s" cy="%s" r="%s" %s/>`+"\n", f(mx+sz*0.45), f(my+sz*0.5), f(sz*0.2), col)
+		case document.TaskLine:
+			fmt.Fprintf(s, `<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="none" stroke="%s" stroke-width="%s"/>`+"\n",
+				f(mx), f(my), f(sz), f(sz), f(sz*0.18), document.ColorString(e.Color())[:7], f(max(0.8, sz*0.09)))
+		case document.TaskDoneLine:
+			fmt.Fprintf(s, `<rect x="%s" y="%s" width="%s" height="%s" rx="%s" %s/>`+"\n", f(mx), f(my), f(sz), f(sz), f(sz*0.18), col)
+			fmt.Fprintf(s, `<polyline points="%s,%s %s,%s %s,%s" fill="none" stroke="#ffffff" stroke-width="%s"/>`+"\n",
+				f(mx+sz*0.24), f(my+sz*0.52), f(mx+sz*0.43), f(my+sz*0.72), f(mx+sz*0.78), f(my+sz*0.3), f(max(0.8, sz*0.13)))
+		}
+	}
+	s.WriteString("</g>\n")
 }
 
 func svgImage(s *strings.Builder, e *document.RawElement) {

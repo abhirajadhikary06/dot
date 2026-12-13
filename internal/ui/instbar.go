@@ -49,9 +49,9 @@ func (a *App) instClicks(gtx C) {
 
 // instButton is the tool bar's button.
 func (a *App) instButton(gtx C) D {
-	return layout.Inset{Left: 2, Right: 2}.Layout(gtx, func(gtx C) D {
-		return a.iconBtn(gtx, &a.instBar.btn, gInstruments, a.cv.Instrument() != canvas.NoInstrument || a.instBar.open,
-			"Ruler · set square · protractor")
+	return layout.Inset{Left: dockGap(), Right: dockGap()}.Layout(gtx, func(gtx C) D {
+		return a.dockBtn(gtx, &a.instBar.btn, gInstruments, a.cv.Instrument() != canvas.NoInstrument || a.instBar.open,
+			"Ruler · set square · protractor", false)
 	})
 }
 

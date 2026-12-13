@@ -77,6 +77,13 @@ type Settings struct {
 	PenCrosshair bool `json:",omitempty"`
 	// KeepButtons keeps the buttons in a notebook's corners in view.
 	KeepButtons bool `json:",omitempty"`
+	// PlainToolbar is the normal tool bar, always open, instead of the
+	// liquid one that melts into a circle while you write.
+	PlainToolbar bool `json:",omitempty"`
+	// ToolbarOrder is the tool bar's tools in the order chosen, and
+	// ToolbarHidden the ones taken off it (ids as in ui.dockIDs).
+	ToolbarOrder  []string `json:",omitempty"`
+	ToolbarHidden []string `json:",omitempty"`
 	// TourDone is set once the first-run tour is finished or skipped.
 	TourDone bool
 	// HomeTourDone: the same for Home's tour (where notebooks are kept).
