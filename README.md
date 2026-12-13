@@ -403,6 +403,14 @@ Notebooks are saved in your **save folder** (`~/Documents/dot` by default). Chan
 
 dot! is written in **Go** with **[Gio](https://gioui.org)**, an immediate-mode GUI toolkit that draws everything on the GPU. There's no web view and no Electron; each platform gets one native executable.
 
+### Architecture
+
+<p align="center">
+  <img src="docs/public/images/hld.png" alt="dot! high-level design: the app on the user's device with its local folders, the Go + Gin backend on Render with Neon Postgres, Google sign-in, GitHub releases, and live rooms where contributors connect directly to the host over WebRTC" width="100%">
+</p>
+
+Notebooks stay on your computer: they only ever travel directly to the people in a live room. The backend handles sign-in, Analytics backup, the leaderboard and introductions for live rooms, and stores numbers only.
+
 ```
 cmd/dot/             entry point (one window per notebook)
 internal/ink/        stroke engine: pressure curve, pen styles, smoothing, taper, shape recognition
