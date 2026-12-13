@@ -44,6 +44,7 @@
 - [Features](#features)
 - [Download](#download)
 - [Using dot!](#using-dot): shortcuts, live rooms, files
+- [Tech stack](#tech-stack)
 - [How it's built](#how-its-built): architecture, code map
 - [Performance and comparisons](#performance-and-comparisons)
 - [Build from source](#build-from-source)
@@ -180,6 +181,29 @@ The computers connect **directly** and encrypted (WebRTC). dot!'s server only in
 | `.pdf` | Open to annotate; ⌘E exports an annotated PDF. |
 
 Notebooks are saved in your **save folder** (`~/Documents/dot` by default). Change it from the folder button on Home. Older `.ink` files from before the rename still open.
+
+## Tech stack
+
+| | What | Used for |
+|:-:|---|---|
+| | ***The app*** | |
+| <img src="docs/public/images/stack/go.svg" alt="Go" height="28"> | **Go** | the app, the backend and the build tools: one language everywhere |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/images/stack/gio-white.svg"><img src="docs/public/images/stack/gio.svg" alt="Gio" height="26"></picture> | **Gio** | the UI toolkit: everything is drawn on the GPU, no web view (patched copy in `third_party/`) |
+| <img src="docs/public/images/stack/webassembly.svg" alt="WebAssembly" height="28"> | **PDFium** on **WebAssembly** | Chrome's PDF engine, compiled to WASM and run inside the app by wazero: no C libraries |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/images/stack/webrtc-white.svg"><img src="docs/public/images/stack/webrtc.svg" alt="WebRTC" height="28"></picture> <img src="docs/public/images/stack/pion.png" alt="Pion" height="28"> | **WebRTC** with **Pion** | live rooms: notebooks go directly from computer to computer |
+| | ***Platforms*** | |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/images/stack/apple-white.svg"><img src="docs/public/images/stack/apple.svg" alt="macOS" height="22"></picture> <img src="docs/public/images/stack/windows.svg" alt="Windows" height="22"> <img src="docs/public/images/stack/linux.svg" alt="Linux" height="22"> <img src="docs/public/images/stack/android.svg" alt="Android" height="22"> | **macOS · Windows · Linux · Android** | one native app per platform, built from the same code |
+| | ***Backend*** | |
+| <img src="docs/public/images/stack/gin.svg" alt="Gin" height="28"> | **Gin** | the HTTP API: sign-in, Analytics backup, leaderboard, live-room introductions |
+| <img src="docs/public/images/stack/postgresql.svg" alt="PostgreSQL" height="28"> <img src="docs/public/images/stack/neon.svg" alt="Neon" height="28"> | **PostgreSQL** on **Neon** | the database: accounts and stats, never notebooks |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/images/stack/render-white.svg"><img src="docs/public/images/stack/render.svg" alt="Render" height="28"></picture> | **Render** | hosts the backend |
+| | ***Services*** | |
+| <img src="docs/public/images/stack/google.svg" alt="Google" height="28"> | **Google** | sign-in (OAuth) and STUN for live rooms |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/images/stack/github-white.svg"><img src="docs/public/images/stack/github.svg" alt="GitHub" height="28"></picture> <img src="docs/public/images/stack/githubactions.svg" alt="GitHub Actions" height="28"> | **GitHub** and **GitHub Actions** | code, issues, releases and in-app updates; CI builds the release files |
+| | ***Website*** | |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/images/stack/nextdotjs-white.svg"><img src="docs/public/images/stack/nextdotjs.svg" alt="Next.js" height="22"></picture> <img src="docs/public/images/stack/react.svg" alt="React" height="22"> <img src="docs/public/images/stack/typescript.svg" alt="TypeScript" height="22"> <picture><source media="(prefers-color-scheme: dark)" srcset="docs/public/images/stack/vercel-white.svg"><img src="docs/public/images/stack/vercel.svg" alt="Vercel" height="22"></picture> | **Next.js · React · TypeScript**, on **Vercel** | the [website](https://dot-docs-brown.vercel.app/) |
+
+<sub>Logos from <a href="https://simpleicons.org">Simple Icons</a> (CC0), plus the Gio and Pion projects' own. They belong to their owners and are shown only to name the tools dot! is built with.</sub>
 
 ## How it's built
 
