@@ -419,14 +419,24 @@ func colorPanel(gtx C, w int, c1 color.NRGBA, content layout.Widget) D {
 const heatFull = 12 * 60 * 60 // seconds: 12 hours or more is the brightest
 
 var (
-	heatDarkLo, heatDarkHi   = rgb(0x0e4429), rgb(0x39d353)
-	heatLightLo, heatLightHi = rgb(0x9be9a8), rgb(0x216e39)
+	heatDarkStops  = []color.NRGBA{rgb(0x3b2d6e), rgb(0x5b3fc4), rgb(0x8b5cf6), rgb(0xc4b5fd)}
+	heatLightStops = []color.NRGBA{rgb(0xddd6fe), rgb(0xa78bfa), rgb(0x7c3aed), rgb(0x4c1d95)}
 )
 
-// heatShade is the colour from lo (any writing) to hi (heatFull or more).
-func heatShade(sec int64, lo, hi color.NRGBA) color.NRGBA {
+// heatShade interpolates along stops from the first (any writing) to the last (heatFull or more).
+func heatShade(sec int64, stops []color.NRGBA) color.NRGBA {
+	if len(stops) == 0 {
+		return cardLine
+	}
+	if len(stops) == 1 || sec <= 0 {
+		return stops[0]
+	}
 	t := float32(min(sec, heatFull)) / heatFull
-	mix := func(a, b uint8) uint8 { return uint8(float32(a) + (float32(b)-float32(a))*t + 0.5) }
+	scaled := t * float32(len(stops)-1)
+	i := min(int(scaled), len(stops)-2)
+	f := scaled - float32(i)
+	lo, hi := stops[i], stops[i+1]
+	mix := func(a, b uint8) uint8 { return uint8(float32(a) + (float32(b)-float32(a))*f + 0.5) }
 	return color.NRGBA{mix(lo.R, hi.R), mix(lo.G, hi.G), mix(lo.B, hi.B), 0xff}
 }
 
@@ -436,9 +446,9 @@ func heat(sec int64) color.NRGBA {
 		return cardLine
 	}
 	if lightTheme {
-		return heatShade(sec, heatLightLo, heatLightHi)
+		return heatShade(sec, heatLightStops)
 	}
-	return heatShade(sec, heatDarkLo, heatDarkHi)
+	return heatShade(sec, heatDarkStops)
 }
 
 // heatLevels are sample days along the scale (for the legend): none, a
