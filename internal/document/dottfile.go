@@ -62,7 +62,7 @@ func SaveDott(w io.Writer, d *Document, preview []byte) error {
 		if src != nil {
 			name, ok := assets[*src]
 			if !ok {
-				name = fmt.Sprintf("assets/%d-%s", len(assets)+1, filepath.Base(*src))
+				name = fmt.Sprintf("assets/%d-%s", len(assets)+1, baseAssetName(*src))
 				if err := copyInto(zw, name, *src); err != nil {
 					// Missing file: keep the original path rather than fail the save.
 					name = *src
@@ -176,6 +176,31 @@ func extract(f *zip.File, dst string) error {
 		err = cerr
 	}
 	return err
+}
+
+func baseAssetName(src string) string {
+	base := filepath.Base(src)
+	if !strings.Contains(filepath.ToSlash(filepath.Dir(src)), "/dot/files/") {
+		return base
+	}
+	for {
+		i := strings.IndexByte(base, '-')
+		if i <= 0 || i+1 >= len(base) {
+			break
+		}
+		allDigits := true
+		for j := 0; j < i; j++ {
+			if base[j] < '0' || base[j] > '9' {
+				allDigits = false
+				break
+			}
+		}
+		if !allDigits {
+			break
+		}
+		base = base[i+1:]
+	}
+	return base
 }
 
 func assetDir(filePath string) string {

@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -324,6 +325,44 @@ func (c *Canvas) release(gtx layout.Context, e pointer.Event) {
 		c.crop.handle = -1
 	}
 	c.gesture, c.live, c.gPage, c.hot, c.guides = gNone, nil, nil, [2]*document.Stroke{}, nil
+}
+
+// cancelGesture discards an in-progress gesture (e.g. on pointer.Cancel)
+// without committing unfinished ink, shapes, bends, or connectors.
+func (c *Canvas) cancelGesture() {
+	switch c.gesture {
+	case gBend:
+		if c.bend != nil {
+			delete(c.skip, c.bend.old)
+			if c.bend.label != nil {
+				delete(c.skip, c.bend.label)
+			}
+			c.bend = nil
+		}
+	case gConnect:
+		c.connect = nil
+	case gErase:
+		if len(c.erased) > 0 {
+			c.History.Push(c.Doc, c.erased)
+		}
+		c.erased = nil
+	case gLaser:
+		if len(c.lasers) > 0 {
+			c.lasers[len(c.lasers)-1].end = c.now
+		}
+	case gLasso:
+		c.lasso = nil
+	case gMove, gScale, gStretch, gRotate:
+		if c.sel != nil {
+			c.bake()
+		}
+	case gCrop:
+		if c.crop != nil {
+			c.crop.handle = -1
+		}
+	}
+	c.gesture, c.live, c.gPage, c.hot, c.guides = gNone, nil, nil, [2]*document.Stroke{}, nil
+	c.snapped, c.liveStale = false, false
 }
 
 // refreshLive updates the stroke being written from the pen engine, once
@@ -985,7 +1024,7 @@ func (c *Canvas) DuplicateSelection() {
 	if c.sel == nil {
 		return
 	}
-	saved := c.clipboard
+	saved := slices.Clone(c.clipboard)
 	c.Copy()
 	c.Paste()
 	c.clipboard = saved

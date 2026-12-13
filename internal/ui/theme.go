@@ -237,6 +237,11 @@ func (a *App) iconBtnOn(gtx C, c *widget.Clickable, g glyph, active bool, tip st
 
 // tooltip draws a label centred under anchor, above everything else.
 func (a *App) tooltip(gtx C, text string, anchor image.Point) {
+	a.tooltipClamped(gtx, text, anchor, math.MinInt, math.MaxInt)
+}
+
+// tooltipClamped draws a tooltip centred under anchor, clamped horizontally to [minX, maxX].
+func (a *App) tooltipClamped(gtx C, text string, anchor image.Point, minX, maxX int) {
 	m := op.Record(gtx.Ops)
 	l := material.Body2(a.th, text)
 	l.Color = darkPalette.text // tooltips stay dark in both themes
@@ -246,6 +251,9 @@ func (a *App) tooltip(gtx C, text string, anchor image.Point) {
 	dims := layout.UniformInset(6).Layout(gtx, l.Layout)
 	call := mm.Stop()
 	x := anchor.X - dims.Size.X/2
+	if maxX > minX {
+		x = max(minX, min(x, maxX-dims.Size.X))
+	}
 	t := op.Offset(image.Pt(x, anchor.Y)).Push(gtx.Ops)
 	paint.FillShape(gtx.Ops, color.NRGBA{0x0c, 0x0c, 0x10, 0xf0}, clip.UniformRRect(image.Rectangle{Max: dims.Size}, gtx.Dp(6)).Op(gtx.Ops))
 	call.Add(gtx.Ops)

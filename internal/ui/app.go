@@ -380,7 +380,9 @@ type App struct {
 	toast        string
 	toastUntil   time.Time
 	lastAutosave time.Time
-	saving       bool   // a background save is running
+	saving       bool          // a background save is running
+	saveMu       sync.Mutex    // serialises notebook writes
+	saveSeq      atomic.Uint64 // newest save sequence; stale saves skip writing
 	loading      string // name of a notebook being opened in the background
 	lastFrame    atomic.Int64
 	onHome       atomic.Bool                // Home is showing (for the folder watch)
@@ -825,11 +827,12 @@ func (a *App) saveBehind() {
 		return
 	}
 	path, snap := a.savePath(), a.doc.Snapshot()
+	seq := a.saveSeq.Add(1)
 	a.cfg.AddRecent(path)
 	go func() {
 		if data, err := encodeDoc(snap, path); err == nil {
 			os.MkdirAll(filepath.Dir(path), 0o755)
-			writeAtomic(path, data)
+			a.writeNotebook(path, data, seq)
 		}
 	}()
 }
@@ -1201,10 +1204,11 @@ func (a *App) saveNow(path string) {
 		path = a.keptPath()
 		a.liveCopy = false
 	}
+	seq := a.saveSeq.Add(1)
 	data, err := a.encodeFor(path)
 	if err == nil {
 		os.MkdirAll(filepath.Dir(path), 0o755)
-		err = writeAtomic(path, data)
+		err = a.writeNotebook(path, data, seq)
 	}
 	a.saved(path, err, "")
 }
@@ -1223,6 +1227,7 @@ func (a *App) doSave(as bool, quiet bool) {
 		}
 		path := a.savePath()
 		snap := a.doc.Snapshot() // cheap; encoding happens off the UI thread
+		seq := a.saveSeq.Add(1)
 		a.saving = true
 		msg := "Saved"
 		if quiet {
@@ -1236,11 +1241,11 @@ func (a *App) doSave(as bool, quiet bool) {
 			data, err := encodeDoc(snap, path)
 			if err == nil {
 				os.MkdirAll(filepath.Dir(path), 0o755)
-				err = writeAtomic(path, data)
+				err = a.writeNotebook(path, data, seq)
 			}
 			return func() {
 				a.saving = false
-				if a.doc != doc { // switched notebooks meanwhile
+				if a.doc != doc || a.saveSeq.Load() != seq { // switched notebooks or superseded by a newer save
 					return
 				}
 				a.savedUpTo(path, err, msg, snap.Edits)
@@ -1352,14 +1357,42 @@ func (a *App) exportBytes(name string, data []byte, msg string) {
 	})
 }
 
-// writeAtomic writes via a temp file + rename so a crash never leaves a
-// half-written notebook.
+func (a *App) writeNotebook(path string, data []byte, seq uint64) error {
+	a.saveMu.Lock()
+	defer a.saveMu.Unlock()
+	if a.saveSeq.Load() != seq {
+		return nil
+	}
+	return writeAtomic(path, data)
+}
+
+// writeAtomic writes via a unique temp file + rename so a crash or
+// concurrent save never leaves a half-written notebook.
 func writeAtomic(path string, data []byte) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	tmp := f.Name()
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Chmod(0o644); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // ---- page actions ----
