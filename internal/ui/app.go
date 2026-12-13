@@ -418,6 +418,7 @@ type App struct {
 	recapCheck                                          time.Time // when due recaps were last looked for
 	popAt                                               time.Time // when the first of pops came in
 	exportUI                                            exportState
+	pngUI                                               pngExportState
 	homeLogo                                            widget.Clickable
 	pointerAt                                           image.Point          // last pointer position in the window
 	hoverSeen                                           map[string]time.Time // corner -> last time the pointer was near
@@ -1322,13 +1323,7 @@ func (a *App) baseName() string {
 }
 
 func (a *App) exportPNG() {
-	var buf bytes.Buffer
-	i := a.cv.Current()
-	if err := export.PNG(&buf, a.doc.Pages[i].Cropped(36), 3); err != nil {
-		a.notify("Export failed: " + err.Error())
-		return
-	}
-	a.exportBytes(fmt.Sprintf("%s page %d.png", a.baseName(), i+1), buf.Bytes(), "Exported page as PNG")
+	a.openPNGExport()
 }
 
 func (a *App) exportBytes(name string, data []byte, msg string) {
@@ -1589,6 +1584,7 @@ func (a *App) layout(gtx C) {
 		a.tour(gtx)
 	}
 	a.exportDialog(gtx)
+	a.pngExportDialog(gtx)
 	a.linkDialog(gtx)
 	a.palette(gtx)
 }
@@ -1747,6 +1743,15 @@ func (a *App) handleKeys(gtx C) {
 				a.saveExport()
 			case key.NameEscape:
 				a.cancelExport()
+			}
+			continue
+		}
+		if a.pngUI.on && !a.home {
+			switch e.Name {
+			case key.NameReturn, key.NameEnter:
+				a.savePNGExport()
+			case key.NameEscape:
+				a.cancelPNGExport()
 			}
 			continue
 		}
