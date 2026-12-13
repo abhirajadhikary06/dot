@@ -1140,7 +1140,16 @@ func (c *Canvas) handleEvents(gtx layout.Context) {
 			c.release(gtx, e)
 			c.zoomRelease(wrote)
 		case pointer.Cancel:
-			c.cancelGesture()
+			if c.gesture == gInk && c.gPage != nil {
+				// Keep what was written so far, as if the pen had lifted
+				// where it last was (a Cancel carries no position). The
+				// system interrupting a stroke mustn't lose writing; a stray
+				// mark is one undo away.
+				e.Position = c.toScreen(c.gPage, c.gLast)
+				c.release(gtx, e)
+			} else {
+				c.cancelGesture()
+			}
 			c.zoomRelease(nil)
 		}
 	}
