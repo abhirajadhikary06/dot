@@ -39,7 +39,7 @@ function useYear() {
     );
   }, []);
 }
-const HEAT = ["#232429", "#3b2d6e", "#5b3fc4", "#8b5cf6", "#c4b5fd"];
+const HEAT = ["#232429", "#4a1d6e", "#7e22ce", "#a855f7", "#e9d5ff"];
 const MONTHS = ["Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const BADGE_ICON: Record<string, React.ReactNode> = {
@@ -146,7 +146,7 @@ export default function Analytics() {
                               transition={{ delay: w * 0.018 + d * 0.01, duration: 0.3 }}
                               onMouseEnter={() => setHover(`${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][d]}, week ${w + 1} · ${v === 0 ? "no writing" : `${[0, 20, 55, 95, 160][v]} min`}`)}
                               onMouseLeave={() => setHover(null)}
-                              style={{ aspectRatio: "1", borderRadius: 3, background: HEAT[v], boxShadow: v === 4 ? "0 0 8px rgba(196,181,253,.5)" : undefined }}
+                              style={{ aspectRatio: "1", borderRadius: 3, background: HEAT[v], boxShadow: v === 4 ? "0 0 8px rgba(233,213,255,.5)" : undefined }}
                             />
                           );
                         })}
