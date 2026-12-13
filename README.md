@@ -13,6 +13,7 @@
   <img alt="macOS" src="https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Intel-8b6cff">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-x64%20%7C%20ARM64-8b6cff">
   <img alt="Linux" src="https://img.shields.io/badge/Linux-x64%20%7C%20ARM64-8b6cff">
+  <img alt="Android" src="https://img.shields.io/badge/Android-tablet%20%7C%20phone-8b6cff">
   <img alt="Go" src="https://img.shields.io/badge/Go-1.26-00ADD8">
   <img alt="Offline" src="https://img.shields.io/badge/works-100%25%20offline-2ea043">
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue"></a>
@@ -24,9 +25,11 @@
 
 <p align="center">
   <a href="https://dot-docs-brown.vercel.app/"><b>🌐 Website</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/anikchand461/dot/releases/latest"><b>⬇️ Download</b></a> &nbsp;·&nbsp;
+  <a href="#download"><b>⬇️ Download</b></a> &nbsp;·&nbsp;
+  <a href="#features">✨ Features</a> &nbsp;·&nbsp;
+  <a href="#how-its-built">🏗️ Architecture</a> &nbsp;·&nbsp;
   <a href="#dot-vs-xournal">⚖️ vs Xournal++</a> &nbsp;·&nbsp;
-  <a href="https://dev.to/anikchand461/my-notes-app-idles-at-0-cpu-34kc">📝 How it's built (DEV post)</a>
+  <a href="https://dev.to/anikchand461/my-notes-app-idles-at-0-cpu-34kc">📝 DEV post</a>
 </p>
 
 <p align="center">
@@ -34,6 +37,17 @@
 </p>
 
 ---
+
+## Contents
+
+- [Why dot!?](#why-dot)
+- [Features](#features)
+- [Download](#download)
+- [Using dot!](#using-dot): shortcuts, live rooms, files
+- [How it's built](#how-its-built): architecture, code map
+- [Performance and comparisons](#performance-and-comparisons)
+- [Build from source](#build-from-source)
+- [Roadmap](#roadmap) · [Contributing](#contributing) · [License](#license)
 
 ## Why dot!?
 
@@ -44,28 +58,27 @@ I take my notes in **Xournal++**. It's a great, honest, open-source app: it hand
 - no cropping a pasted screenshot on the page, and no handwriting fonts built in;
 - no home page: you find notes through a file dialog or the recent-files menu.
 
-**dot! keeps what makes Xournal++ good** (offline, pen pressure, PDF annotation, open files) **and rebuilds the experience** around a clean full-screen page, a single floating tool dock, and a Home page that shows all your notebooks.
+**dot! keeps what makes Xournal++ good** (offline, pen pressure, PDF annotation, open files) **and rebuilds the experience** around a clean full-screen page, a single floating tool dock, and a Home page that shows all your notebooks. It reads and writes Xournal++ files, so you can switch back and forth: nothing is locked in.
 
-It reads and writes Xournal++ files, so you can switch back and forth: nothing is locked in.
-
-## Highlights
+## Features
 
 |  |  |
 |---|---|
-| ✍️ **Ink that feels like a pen** | Real stylus pressure (macOS, Windows) and **nine pen types**: fountain, ballpoint, brush, calligraphy, fineliner, marker, a speed-sensitive *signature* pen, **rainbow** and **glitter**. Adjustable sensitivity, stabiliser and tapered ends; strokes are smoothed into curves *while* you write. Save **favourite pens** in the toolbar (keys 1–8), pick any colour off the page with the **eyedropper**, and write big in the **zoom window** for neat small handwriting. |
-| 🔷 **Diagrams, Excalidraw-style** | 11 shapes, fills, dashed/dotted lines, bendable arrows and text typed *inside* boxes. **Connectors stick to boxes** and follow them; drag a box's **+** to connect it, or ⌘+arrow to grow a flowchart. Label arrows, snap to guides, group, rotate, lock, change opacity, round corners, and switch on a **hand-drawn look**. Draw a rough shape and hold still: it snaps to a clean one. |
-| ♾️ **Unlimited canvas & templates** | Any page can become an **unlimited whiteboard** that grows as you draw. Start notebooks from **templates**: colourful papers (legal pad, pinboard, botanical, starry night, blueprint, neon…), Cornell notes, daily and weekly planners, to-do lists, meeting notes, whiteboard. |
-| 🔗 **Links & stickers** | Link any shape, text or picture to a website or another page (⌘K). The links stay **clickable in exported PDFs**. Keep anything you draw in a **sticker library** to drop into any notebook. |
-| 🪟 **Split view** | Two notebooks side by side in one window (a PDF on one side, your notes on the other), with a draggable divider. |
-| 📤 **Export your way** | PDF with **Original / Balanced / Small** quality (see the file size before you save), page numbers, header and date. PNG of a page, or **copy a selection as a picture**, or save it as **SVG**. |
-| 🔤 **Handwriting fonts** | Shantell Sans (tldraw's font), Caveat, Kalam, Patrick Hand and Indie Flower, plus Sans/Serif/Mono, chosen from a live-preview dropdown. Embedded in exported PDFs. |
-| 📄 **Annotate any PDF** | Write on lecture slides or papers. **Find text in the PDF** with ⌘F: every match is highlighted, ↵ / ⌘G step through them. The export keeps the original pages untouched, so text stays selectable, with your ink drawn on top. |
-| 🖼️ **Paste & crop** | ⌘V a screenshot or image, then resize and crop it on the page. Use any picture as a page background. |
-| 🏠 **Home** | All your notebooks as cards with live previews, plus search (⌘F), rename in place, and move to Trash. **⌘H** saves and brings you back from any notebook. **Keyboard shortcuts** lists every key, and you can change any of them (clashes are caught, with a one-click swap). Home shows which **folder** you're in; click it to switch to another. |
-| 🔎 **Search everything (⌘P)** | One box for the whole app, on Home or in a notebook: any notebook by name, a page like Analytics or the Leaderboard, any setting (it scrolls to it and lights it up), or anything a shortcut does. Typos are fine, and other words work too: “dark mode” finds Theme. Ctrl+P on Windows and Linux. The Keyboard shortcuts page has its own search box. |
-| 🪟 **Many windows** | Each window has its own notebook, undo history and tools (Shift ⌘N). |
-| 👥 **Live rooms** | Write in one notebook **together, in real time**. Click **Create room** on Home, send the code (WhatsApp, anything), and friends join with **Join room**. Everyone can write; every stroke, shape, moved selection and typed letter shows **as it happens**, with each person's pointer and name. It runs **computer to computer** (WebRTC): dot!'s server only introduces you and never sees the notebook. Guests' copies are saved on their own computer when they leave, and if the host leaves, the others carry on. |
-| 🔒 **Offline & private** | No account needed to write, no cloud, no telemetry. One app file, notebooks saved where you choose, autosave every 20 s. Notebooks never leave your computer, not even in a live room. |
+| ✍️ **Ink that feels like a pen** | Real stylus pressure (macOS, Windows, Android) and **nine pen types**: fountain, ballpoint, brush, calligraphy, fineliner, marker, a speed-sensitive *signature* pen, **rainbow** and **glitter**. Adjustable sensitivity, stabiliser and tapered ends; strokes are smoothed into curves *while* you write. **Favourite pens** (keys 1–8), an **eyedropper**, and a **zoom window** for neat small handwriting. |
+| 🔷 **Diagrams, Excalidraw-style** | 11 shapes, fills, dashed/dotted lines, bendable arrows with labels, and text typed *inside* boxes. **Connectors stick to boxes** and follow them; grow a flowchart with a box's **+** handles. Snap to guides, group, rotate, lock, change opacity, round corners, or switch on a **hand-drawn look**. Draw a rough shape and hold still: it snaps to a clean one. |
+| ♾️ **Unlimited canvas & templates** | Any page can become an **unlimited whiteboard**. Start from **templates**: colourful papers (legal pad, pinboard, botanical, starry night, blueprint, neon…), Cornell notes, planners, to-do lists, meeting notes. |
+| 📄 **Annotate any PDF** | Write on slides or papers, and **find text in the PDF** (⌘F). The export keeps the original pages, so text stays selectable, with your ink on top. |
+| 🖼️ **Pictures** | Paste a screenshot (⌘V), then resize and crop it on the page. Use any picture as a page background. |
+| 🔗 **Links & stickers** | Link any shape, text or picture to a website or another page (⌘K); links stay **clickable in exported PDFs**. Keep anything you draw in a **sticker library**. |
+| 📤 **Export** | **PDF** in Original / Balanced / Small quality (with the file size shown first), page numbers, header and date. **PNG** of a page, or **every page as PNGs in one ZIP**. Copy a selection as a picture or save it as **SVG**. |
+| 🔤 **Handwriting fonts** | Shantell Sans, Caveat, Kalam, Patrick Hand and Indie Flower, plus Sans/Serif/Mono, embedded in exported PDFs. |
+| 🏠 **Home** | All your notebooks as cards with live previews: search, pin, tag, rename, and move to Trash. **⌘H** brings you back from any notebook. |
+| 🔎 **Search everything (⌘P)** | One box for notebooks, pages like Analytics, any setting, and any shortcut. Typos are fine: "dark mode" finds Theme. |
+| 🪟 **Windows & split view** | Each window has its own notebook, undo and tools (⇧⌘N), and **split view** puts two notebooks side by side, e.g. a PDF and your notes. |
+| 👥 **Live rooms** | Write in one notebook **together, in real time**, each on your own computer. Strokes, shapes and typing show **as they happen**. See [Live rooms](#live-rooms). |
+| 📊 **Analytics & badges** | Your writing time, streaks, most-used tools, badges and levels, all kept on your computer. Sign in (optional) to back them up and join the leaderboard. |
+| ⌨️ **Shortcuts your way** | Change any shortcut; clashes are caught, with a one-click swap. |
+| 🔒 **Offline & private** | No account needed, no cloud, no telemetry. Notebooks are files in a folder you choose, autosaved every 20 s. They leave your computer only when you share them in a live room, directly with the people in it. |
 
 <p align="center">
   <img src="docs/public/images/notes.png" alt="Handwritten notes in dot!: tables, highlights and working" width="425">
@@ -83,11 +96,138 @@ It reads and writes Xournal++ files, so you can switch back and forth: nothing i
   <img src="docs/public/images/fonts.png" alt="Font dropdown with handwriting fonts" width="300">
 </p>
 
-## dot! vs Xournal++
+## Download
 
-### Performance (measured)
+Get the latest version from the **[website](https://dot-docs-brown.vercel.app/#download)** or the **[Releases page](https://github.com/anikchand461/dot/releases/latest)**:
 
-Both apps were run through the **same automated workload** on the same Mac (Apple Silicon): a **58-page notebook with 17,464 handwritten strokes**, with continuous drawing, fast scrolling through every page, zooming, and erasing, plus idle periods before and after.
+| System | File |
+|---|---|
+| macOS · Apple Silicon (M1–M4) | [`dot-macos-apple-silicon.dmg`](https://github.com/anikchand461/dot/releases/latest/download/dot-macos-apple-silicon.dmg) |
+| macOS · Intel | [`dot-macos-intel.dmg`](https://github.com/anikchand461/dot/releases/latest/download/dot-macos-intel.dmg) |
+| Windows · x64 | [`dot.exe`](https://github.com/anikchand461/dot/releases/latest/download/dot.exe) |
+| Windows · ARM64 | [`dot-arm64.exe`](https://github.com/anikchand461/dot/releases/latest/download/dot-arm64.exe) |
+| Linux · x64 | [`dot-linux-amd64.tar.gz`](https://github.com/anikchand461/dot/releases/latest/download/dot-linux-amd64.tar.gz) |
+| Linux · ARM64 | [`dot-linux-arm64.tar.gz`](https://github.com/anikchand461/dot/releases/latest/download/dot-linux-arm64.tar.gz) |
+| Android tablets | [`dot-android-tab.apk`](https://github.com/anikchand461/dot/releases/latest/download/dot-android-tab.apk) (arm64, Android 9+) |
+| Android phones | [`dot-android-mobile.apk`](https://github.com/anikchand461/dot/releases/latest/download/dot-android-mobile.apk) (arm64, Android 9+) |
+
+- **macOS 12+:** open the `.dmg` and drag dot! to Applications. The app isn't notarized by Apple yet, so if macOS says it can't be opened, run `xattr -dr com.apple.quarantine /Applications/dot.app` once.
+- **Windows:** run the `.exe`. If SmartScreen appears, click *More info → Run anyway*.
+- **Linux** (Ubuntu 22.04, Debian 12 or newer): unpack the tarball and run `./install.sh`. It installs for you only, without root: the `dot` command, an app-menu entry, icons and the `.dott`/`.xopp` file types. Pasting images uses `wl-paste` (Wayland) or `xclip` (X11).
+- **Android:** open the `.apk` and allow installing from your browser or file manager when asked.
+
+Once installed, dot! updates itself: click **Update** when a new version is out.
+
+## Using dot!
+
+### Shortcuts
+
+| Key | Action |
+|---|---|
+| **V P H E S B T L G** | Select · Pen · Highlighter · Eraser · Shapes · Fill · Text · Laser · Pan |
+| **A** | Select objects: click one, or drag a box around several |
+| **Space** (hold) | Pan with any tool |
+| **[ ]** | Thinner / thicker |
+| **⌘Z / ⇧⌘Z** | Undo / redo |
+| **⌘C ⌘X ⌘V ⌘D** | Copy · cut · paste (ink, images or text) · duplicate |
+| **⌘← ⌘↑ ⌘→ ⌘↓** | Add a connected box next to the selected box (flowcharts) |
+| **⌘G ⇧⌘G** | Group the selection · ungroup |
+| **⌘] ⌘[** | Bring the selection to front · send it to back |
+| **⇧⌘L** | Lock the selection in place (unlock from the Select panel) |
+| **Z** | Zoom writing window |
+| **I** | Eyedropper: pick a colour from the page |
+| **⌘K** | Link the selection to a web page or a page of the notebook |
+| **1 … 8** | Switch to a favourite pen |
+| **⌘S / ⇧⌘S / ⌘O / ⌘N** | Save · save as · open · new notebook |
+| **⇧⌘N** | New window |
+| **⌘E** | Export (PDF or PNG) |
+| **⌘P** | Search everything |
+| **⌘ + scroll, pinch** | Zoom; two-finger double-tap = smart zoom |
+| **F** | Focus mode |
+| **?** | All shortcuts |
+
+On Windows and Linux use **Ctrl** instead of ⌘.
+
+### Tips
+
+- **Draw and hold** at the end of a stroke to snap it into a clean line, rectangle, triangle or circle.
+- **Double-click** a shape to type inside it, or an arrow to label it. Drag an arrow's middle dot to bend it.
+- **Select a box** and drag one of its **+** handles to another box to connect them; click a **+** for a connected copy.
+- Drag the round knob at a selection's bottom-right to **rotate** it.
+- **Scroll past the last page** to add a new one.
+- **Page setup** (top-right, on hover) sets paper, colours, size and background; **"Use this page as default"** applies it to new notebooks.
+- The menu has **Take the tour** to see the guided tour again.
+
+### Live rooms
+
+Write in one notebook with friends, each on their own computer. You need to be signed in (Settings → Account).
+
+1. **Create room** (Home) starts a room in a new notebook. To share one you already have, open it and choose **Start a room** from the people button (top right). You get a **code** like `K7PQ-3MXA`: send it any way you like.
+2. Your friend clicks **Join room** and types the code; the notebook opens for them.
+3. Everyone writes. Strokes, shapes, moved selections, erasing and typing show **while you do them**, with each person's pointer and name.
+4. **Leave** any time: a guest's copy is saved as `Notebook (from Host).dott`. The host can **Leave** (the first to join takes over) or **End for everyone**.
+
+The computers connect **directly** and encrypted (WebRTC). dot!'s server only introduces them, and never sees or stores the notebook. See [How it's built](#how-its-built).
+
+### Files
+
+| Format | What it is |
+|---|---|
+| **`.dott`** | dot!'s own notebook: one self-contained file (zip) with the notes, background images, the annotated PDF and a preview. The default for new notebooks. |
+| **`.xopp`** | The Xournal++ format, read and written compatibly. Choose it on Home if you go back and forth with Xournal++. |
+| `.pdf` | Open to annotate; ⌘E exports an annotated PDF. |
+
+Notebooks are saved in your **save folder** (`~/Documents/dot` by default). Change it from the folder button on Home. Older `.ink` files from before the rename still open.
+
+## How it's built
+
+dot! is written in **Go** with **[Gio](https://gioui.org)**, an immediate-mode GUI toolkit that draws everything on the GPU. There's no web view and no Electron; each platform gets one native executable.
+
+<p align="center">
+  <img src="docs/public/images/hld.png" alt="dot! high-level design: the app on the user's device with its local folders, the Go + Gin backend on Render with Neon Postgres, Google sign-in, GitHub releases, and live rooms where contributors connect directly to the host over WebRTC" width="100%">
+</p>
+
+- **Everything important happens on your device.** The app, your notebooks and your stats all live there, and dot! works fully offline.
+- **The backend** (Go + Gin on Render, with Neon Postgres) is optional: Google sign-in, Analytics backup, the leaderboard, and introductions for live rooms. It stores numbers only, never notebooks.
+- **Live rooms** connect computers directly. Contributors connect to the host, which relays edits; the server only helps them find each other.
+- **Updates** come from GitHub Releases, checked against GitHub's SHA-256 before installing.
+
+### Code map
+
+```
+cmd/dot/             entry point (one window per notebook)
+internal/ink/        stroke engine: pressure curve, pen styles, smoothing, taper, shape recognition
+internal/input/      stylus pressure (macOS NSEvent, Windows Ink, Android) and trackpad gestures
+internal/document/   notebook model, .xopp / .dott read & write, undo/redo
+internal/canvas/     pages, zoom/pan, tools, GPU rendering (chunked, culled, cached page pictures)
+internal/export/     vector PDF writer (embedded fonts), annotated-PDF export, PNG
+internal/pdf/        PDFium (Chrome's PDF engine) via WebAssembly: no C libraries needed
+internal/ui/         Home, tool dock, panels, menus, shortcuts, Analytics (desktop and tablet)
+internal/live/       live rooms: WebRTC links (Pion), syncing notebooks by content hash, host hand-over
+internal/stats/      writing time, streaks, badges and levels
+internal/account/    optional sign-in, stats backup, leaderboard
+internal/update/     update check and self-install
+internal/clipboard/  system clipboard images/text (macOS, Windows, Linux)
+internal/trash/      move to Trash / Recycle Bin
+android_tab/         the Android tablet app
+android_mobile/      the Android phone app (its own phone layout of internal/ui)
+web-server/          the backend (Go + Gin, Postgres)
+docs/                the website (Next.js)
+packaging/linux/     .desktop entry, MIME types, install.sh
+```
+
+### Design notes
+
+- **Smooth ink:** the live stroke goes through the same spline smoothing as the final one, so nothing jumps when you lift the pen. Pressure comes from native OS events, matched to Gio's pointer events by timestamp.
+- **Fast rendering:** each page's ink is recorded in small chunks (an edit re-records only its chunk, and off-screen chunks aren't drawn). Zoomed far out, pages are drawn from cached pictures. Paper and ruling are drawn as rectangles and thin strips, so the GPU never needs screen-sized scratch textures. PDF pages stay within a memory budget.
+- **Never blocks:** saving, opening, exporting and PDF rendering run in the background. Autosave writes a snapshot, so drawing never pauses.
+- **Live rooms:** every item is named by a hash of its contents, so computers send only what changed. Pictures and PDFs go once each. A stroke, move or text still in progress rides along with your pointer every 40 ms, so the others see it happen.
+
+## Performance and comparisons
+
+### dot! vs Xournal++
+
+Both apps ran the **same automated workload** on the same Mac (Apple Silicon): a **58-page notebook with 17,464 handwritten strokes**, with continuous drawing, fast scrolling through every page, zooming and erasing, plus idle periods before and after.
 
 | | Xournal++ 1.3 | **dot!** | |
 |---|---:|---:|---|
@@ -103,89 +243,9 @@ Both apps were run through the **same automated workload** on the same Mac (Appl
 
 **In short:** dot! uses noticeably **less CPU**, which matters for battery and heat, and opens large notebooks much faster. Xournal++ uses **less RAM**, because dot! keeps visible pages ready on the GPU so scrolling and zooming stay cheap. Typical frame times in dot! are ~4–7 ms (60–120 fps headroom).
 
-<sub>Method: synthetic mouse input drove both apps; CPU and memory were sampled with <code>ps</code> twice a second. Results vary a little between runs, and Windows/Linux have not been benchmarked yet. This comparison was measured before the memory fixes below and hasn't been rerun yet.</sub>
+<sub>Method: synthetic mouse input drove both apps; CPU and memory were sampled with <code>ps</code> twice a second. Results vary a little between runs. Measured before the memory fixes below; Windows and Linux haven't been benchmarked yet.</sub>
 
-### Memory (latest build)
-
-Measured on an Apple M1 with 8 GB, after the memory fixes of 30 November 2026.
-
-| What | Before | **Now** |
-|---|---:|---:|
-| Scrolling through a 65-page PDF notebook | 1.2 GB, still climbing | **~490 MB, steady** |
-| Home with 14 notebooks (after the first launch) | peak 730 MB, then 440 MB | **peak 310 MB, then 233 MB** |
-| A second window on Home | +230 MB, reading every notebook again | **+200 MB** (previews are shared) |
-| 4 minutes of mixed use: a whiteboard and a PDF in full-screen split view | peaks up to **4.5 GB** | **0.7–1.1 GB**, peak 1.2 GB |
-
-GPU memory for one side of a full-screen split view (2100×2500 px):
-
-| Page on screen | Before | **Now** | Frame time |
-|---|---:|---:|---:|
-| Whiteboard with 119 rectangles | 228 MB | **72 MB** | 7.7 → 6.4 ms |
-| 65-page PDF notebook | 141 MB | **79 MB** | 2.7 → 1.2 ms |
-| 34-page notebook with photos | 260 MB | **78 MB** | 10.6 → 7.2 ms |
-
-What changed:
-- **PDF pages** share a 128 MB budget instead of keeping the last 10 (a page at full quality is about 30 MB). Pages pushed out keep a small copy, so scrolling back shows them at once while the sharp version renders. Pages you scroll past aren't rendered at all.
-- **Pages are drawn as true rectangles**, and lined, grid and dotted paper is drawn a line or a row at a time. Before, the paper, its clip and its ruling each needed a screen-sized scratch texture on the GPU every frame. Two fixes in Gio, the drawing library, make zoomed rectangles cheap and free its upload buffer when it's no longer needed (see `third_party/gioui.org/PATCHED.md`).
-- **Home's previews** of `.xopp` notebooks are kept on disk and shared by every window, so Home doesn't read every notebook again.
-
-The drawing looks the same; the only visible change is that a faint grey line along the edge of PDF pages is gone.
-
-### Stress test (v0.5.0)
-
-dot! 0.5 on an Apple M1 (8 GB) with a deliberately heavy notebook: **50 pages, 20,000 handwritten strokes (2.4 million points) and five 3000×2000 photos**, a 60 MB file.
-
-**The running app**, sampled once a second for 30 s:
-
-| Phase | CPU | Memory |
-|---|---:|---:|
-| Opening (first ~3 s) | ~1 core | peak 532 MB |
-| Idle, notebook open | **0.0 %** | **72–132 MB** |
-| Typical frame | 1.5–7 ms | |
-| First paint of a dense page (once) | ~220 ms | |
-
-**Benchmarks** (`go test -bench`):
-
-| What | Time |
-|---|---:|
-| One pen sample while writing | **0.6 µs** |
-| Redraw, nothing changed (heavy notebook) | **0.03 ms** |
-| Redraw just after a new stroke | **0.9 ms** |
-| Dragging a box with 6 stuck arrows (30 boxes, 60 arrows) | **0.04 ms** |
-| Full frame including the GPU, dense page | 9.9 ms |
-| Record 100 strokes: normal / rainbow / glitter / dashed / dotted | 2.1 / 3.9 / 7.4 / 1.8 / 0.9 ms |
-
-| File task (runs in the background) | Time | Size |
-|---|---:|---:|
-| Save / open `.xopp` | 1.3 s / 2.0 s | 60 MB |
-| Export PDF · Original | 7.3 s | 73 MB |
-| Export PDF · Balanced (photos at 150 DPI) | 4.9 s | **18 MB** |
-| PNG of a page (3×) | 0.6 s | 1.7 MB |
-| Selection → SVG / PNG (100 strokes) | 0.015 s / 0.14 s | |
-
-The heavy notebook's data plus its drawing caches take about **58 MB** of memory; most of the opening peak is decoding the photos.
-
-### Writing stays smooth
-
-Every pen kind, 120 strokes written in a row through the real canvas and GPU (Apple M1). A frame under 16 ms keeps up with a 60 Hz screen.
-
-| Pen | Frame after 120 strokes | CPU while writing |
-|---|---:|---:|
-| Normal | 3.5 ms | 12 % |
-| Rainbow | 5.6 ms | 11 % |
-| Glitter | 8.4 ms | 17 % |
-| Dashed | 5.5 ms | 5 % |
-| Dotted | 3.6 ms | 6 % |
-
-The pen is read at its full rate (every sample, ~240 a second, instead of one per frame), so fast handwriting stays round. CPU is the share of one core, at 240 samples a second.
-
-Earlier, rainbow, glitter, dashed and dotted ink were drawn as hundreds of tiny shapes, so frames slowed as ink piled up (rainbow reached 45 ms after 200 strokes). Each colour is now one shape per group of strokes, so the cost stays flat. Recording that ink also got faster: rainbow 15 %, glitter 25–30 %, dashed 20 % and dotted 45 % less time than in 0.5.0.
-
-<sub>Rerun with <code>go test ./internal/canvas -run '^$' -bench .</code> and <code>PERF=1 go test ./internal/canvas -run PerfWriting -v</code>. Memory when opening and scrolling a real 34-page notebook is unchanged from 0.5.0.</sub>
-
-### Features
-
-| | Xournal++ | dot! |
+| Feature | Xournal++ | dot! |
 |---|:---:|:---:|
 | Pen pressure | ✅ | ✅ (with pressure-curve, stabiliser and taper settings) |
 | PDF annotation & export | ✅ | ✅ (original pages kept, text stays selectable) |
@@ -208,22 +268,99 @@ Earlier, rainbow, glitter, dashed and dotted ink were drawn as hundreds of tiny 
 | Sticker library, pen favourites, eyedropper | – | ✅ |
 | PDF export quality, page numbers, header & date | – | ✅ |
 | Export a selection as PNG / SVG | – | ✅ |
+| Live collaboration | – | ✅ live rooms |
+| Android | – | ✅ tablet & phone |
 | Layers panel | ✅ | not yet |
 | LaTeX formulas, audio recording, Lua plugins | ✅ | – |
 
 Xournal++ is still the better choice if you rely on layers, LaTeX, audio notes or plugins.
 
-## dot! and the alternatives
+<details>
+<summary><b>More measurements</b>: memory, stress test, writing speed</summary>
+
+#### Memory (latest build)
+
+Measured on an Apple M1 with 8 GB, after the memory fixes of 30 November 2026.
+
+| What | Before | **Now** |
+|---|---:|---:|
+| Scrolling through a 65-page PDF notebook | 1.2 GB, still climbing | **~490 MB, steady** |
+| Home with 14 notebooks (after the first launch) | peak 730 MB, then 440 MB | **peak 310 MB, then 233 MB** |
+| A second window on Home | +230 MB, reading every notebook again | **+200 MB** (previews are shared) |
+| 4 minutes of mixed use: a whiteboard and a PDF in full-screen split view | peaks up to **4.5 GB** | **0.7–1.1 GB**, peak 1.2 GB |
+
+GPU memory for one side of a full-screen split view (2100×2500 px):
+
+| Page on screen | Before | **Now** | Frame time |
+|---|---:|---:|---:|
+| Whiteboard with 119 rectangles | 228 MB | **72 MB** | 7.7 → 6.4 ms |
+| 65-page PDF notebook | 141 MB | **79 MB** | 2.7 → 1.2 ms |
+| 34-page notebook with photos | 260 MB | **78 MB** | 10.6 → 7.2 ms |
+
+What changed:
+- **PDF pages** share a 128 MB budget instead of keeping the last 10 (a page at full quality is about 30 MB). Pages pushed out keep a small copy, so scrolling back shows them at once while the sharp version renders. Pages you scroll past aren't rendered at all.
+- **Pages are drawn as true rectangles**, and lined, grid and dotted paper a line or a row at a time. Two fixes in Gio make zoomed rectangles cheap and free its upload buffer when it's no longer needed (see `third_party/gioui.org/PATCHED.md`).
+- **Home's previews** of `.xopp` notebooks are kept on disk and shared by every window.
+
+The drawing looks the same; the only visible change is that a faint grey line along the edge of PDF pages is gone.
+
+#### Stress test (v0.5.0)
+
+An Apple M1 (8 GB) with a deliberately heavy notebook: **50 pages, 20,000 handwritten strokes (2.4 million points) and five 3000×2000 photos**, a 60 MB file.
+
+| Phase | CPU | Memory |
+|---|---:|---:|
+| Opening (first ~3 s) | ~1 core | peak 532 MB |
+| Idle, notebook open | **0.0 %** | **72–132 MB** |
+| Typical frame | 1.5–7 ms | |
+| First paint of a dense page (once) | ~220 ms | |
+
+| Benchmark (`go test -bench`) | Time |
+|---|---:|
+| One pen sample while writing | **0.6 µs** |
+| Redraw, nothing changed (heavy notebook) | **0.03 ms** |
+| Redraw just after a new stroke | **0.9 ms** |
+| Dragging a box with 6 stuck arrows (30 boxes, 60 arrows) | **0.04 ms** |
+| Full frame including the GPU, dense page | 9.9 ms |
+| Record 100 strokes: normal / rainbow / glitter / dashed / dotted | 2.1 / 3.9 / 7.4 / 1.8 / 0.9 ms |
+
+| File task (runs in the background) | Time | Size |
+|---|---:|---:|
+| Save / open `.xopp` | 1.3 s / 2.0 s | 60 MB |
+| Export PDF · Original | 7.3 s | 73 MB |
+| Export PDF · Balanced (photos at 150 DPI) | 4.9 s | **18 MB** |
+| PNG of a page (3×) | 0.6 s | 1.7 MB |
+| Selection → SVG / PNG (100 strokes) | 0.015 s / 0.14 s | |
+
+The heavy notebook's data plus its drawing caches take about **58 MB**; most of the opening peak is decoding the photos.
+
+#### Writing stays smooth
+
+Every pen kind, 120 strokes written in a row through the real canvas and GPU (Apple M1). A frame under 16 ms keeps up with a 60 Hz screen.
+
+| Pen | Frame after 120 strokes | CPU while writing |
+|---|---:|---:|
+| Normal | 3.5 ms | 12 % |
+| Rainbow | 5.6 ms | 11 % |
+| Glitter | 8.4 ms | 17 % |
+| Dashed | 5.5 ms | 5 % |
+| Dotted | 3.6 ms | 6 % |
+
+The pen is read at its full rate (~240 samples a second, instead of one per frame), so fast handwriting stays round. Rainbow, glitter, dashed and dotted ink used to be drawn as hundreds of tiny shapes, so frames slowed as ink piled up; each colour is now one shape per group of strokes, so the cost stays flat.
+
+<sub>Rerun with <code>go test ./internal/canvas -run '^$' -bench .</code> and <code>PERF=1 go test ./internal/canvas -run PerfWriting -v</code>.</sub>
+
+</details>
+
+### dot! and the alternatives
 
 The best-known handwriting and whiteboard apps, paid and free, compared from the makers' own listings and public user reports (November 2026). Prices change, so check before you buy.
-
-### Platforms, price and features
 
 ✅ yes · ➖ no · 🟡 partly
 
 | App | Windows | Mac | Linux | iPad · Android | Price | Offline, no account | PDF notes | Diagrams | Handwriting → text |
 |---|:-:|:-:|:-:|:-:|---|:-:|:-:|:-:|:-:|
-| **dot!** | ✅ | ✅ | 🟡 0.4 | ➖ | **Free**, no ads, no account | ✅ | ✅ | ✅ Excalidraw-style | ➖ |
+| **dot!** | ✅ | ✅ | ✅ | ➖ ✅ | **Free**, no ads, no account | ✅ | ✅ | ✅ Excalidraw-style | ➖ |
 | ***Paid, iPad-first*** | | | | | | | | | |
 | Goodnotes | ✅ | ✅ | ➖ | ✅ ✅ | Free tier · $11.99/yr · Pro $35.99/yr | 🟡 | ✅ | 🟡 basic | ✅ |
 | Notability | ➖ | ✅ | ➖ | ✅ ➖ | Free tier · paid plans | 🟡 | ✅ | 🟡 basic | ✅ paid |
@@ -244,11 +381,9 @@ The best-known handwriting and whiteboard apps, paid and free, compared from the
 | ***Whiteboards*** | | | | | | | | | |
 | Excalidraw | 🟡 web | 🟡 web | 🟡 web | 🟡 web | Free · Plus $6–7/month | 🟡 mostly | ➖ | ✅ its focus | ➖ |
 
-### How heavy is each app?
-
 | App | Size | Official minimum |
 |---|---:|---|
-| **dot!** | **24–26 MB** installed (12–14 MB Mac download) | — (measured: 0.0 % CPU idle, 72–132 MB with a heavy notebook open) |
+| **dot!** | **24–26 MB** installed (12–14 MB Mac download) | — |
 | Xournal++ | ~243 MB installed (Windows) | — |
 | Noteshelf 3 | ~416 MB (App Store) | macOS 14 |
 | Notability | ~417 MB (App Store) | macOS 14 |
@@ -256,16 +391,13 @@ The best-known handwriting and whiteboard apps, paid and free, compared from the
 | Microsoft Journal | — | 4 GB RAM (8 GB recommended), pen-and-touch device |
 | OneNote | inside Microsoft 365: 4 GB disk (Windows), 10 GB (Mac) | 4 GB RAM |
 
-dot! is **15–30× smaller** than the popular paid apps.
+<details>
+<summary><b>Memory others report</b></summary>
 
-### Memory in everyday use
-
-No maker publishes memory figures, so this is what users report. Reports come mostly from people with problems, on different machines, so they show the worst cases rather than the typical one.
+No maker publishes memory figures, so this is what users report. Reports come mostly from people with problems, so they show the worst cases rather than the typical one. dot!'s own numbers are [measured above](#dot-vs-xournal).
 
 | App | What's reported |
 |---|---|
-| **dot!** | Measured: **0.0 %** CPU at rest, ~230 MB on Home, ~490 MB scrolling a 65-page PDF, peak 1.2 GB in a busy split view. Notebooks are plain files, the size of what's in them. |
-| Xournal++ | Measured alongside dot!: 147 MB idle, 335 MB peak on a 58-page notebook, 3.0 % CPU at rest. |
 | Goodnotes | Several GB of memory with a few documents open, slowdowns over long sessions, and storage far larger than the notes (a 6 GB library taking 27 GB). |
 | OneNote | Typically 100–400 MB; much more with large PDF printouts or sync problems, and big local caches on Mac. |
 | Notability | High CPU on Mac while it indexes notes, then settling down. |
@@ -274,175 +406,47 @@ No maker publishes memory figures, so this is what users report. Reports come mo
 | Saber | Large notes taking around 30 seconds to open; pauses of 10–60 seconds with PDFs. |
 | Excalidraw | Slows down with thousands of shapes in one drawing. |
 
-### The honest summary
+</details>
 
 **Where dot! leads**
-- ✅ **The only app here that's free** and combines pen pressure, PDF annotation and Excalidraw-style diagrams on both Windows and Mac, offline, with no account.
+- ✅ **The only free app here** that combines pen pressure, PDF annotation and Excalidraw-style diagrams on Windows, Mac, Linux and Android, offline, with no account.
 - ✅ **Opens Xournal++ notebooks as they are**, and saves them back, so switching costs nothing.
 - ✅ **15–30× smaller** than the popular paid apps, and **0 % CPU** when you aren't writing.
 - ✅ **PDF export keeps the original pages**: selectable text, clickable links, your choice of quality.
 - ✅ **Your notes are files you own**, in a folder you choose; no hidden storage that keeps growing.
-- ✅ Nine pens including rainbow and glitter, handwriting fonts, stickers, split view and templates: a set none of the other desktop apps here has together.
-- ✅ **Live rooms that stay private:** write together in real time, straight from computer to computer; the notebook is never uploaded anywhere.
+- ✅ **Live rooms that stay private:** write together in real time, computer to computer; the notebook is never uploaded anywhere.
 
 **Where others lead, for now**
-- ➡️ **iPad and Android:** Goodnotes, Notability and Noteshelf live there; dot! is for computers with a pen or tablet.
+- ➡️ **iPad:** Goodnotes, Notability and Noteshelf live there; dot! runs on computers and Android.
 - ➡️ **Sync across devices:** built into Goodnotes, OneNote and Saber. With dot!, keep your notebook folder in iCloud Drive or Dropbox.
 - ➡️ **Handwriting search and conversion to text:** MyScript is the best at it; Goodnotes and Notability do it too.
 - ➡️ **Layers, LaTeX and audio recording:** in Xournal++, not in dot! yet.
 
-## Install & run
+## Build from source
 
-### Download
+You need [Go 1.26+](https://go.dev/dl/), plus:
+- **macOS 12+:** Xcode Command Line Tools (`xcode-select --install`)
+- **Linux:** a C compiler and the window-system headers listed at the top of `scripts/build-linux.sh`
+- **Windows:** nothing else; it cross-compiles from any OS
 
-Get the latest version from the **[website](https://dot-docs-brown.vercel.app/#download)** or the **[Releases page](https://github.com/anikchand461/dot/releases/latest)**:
-
-| System | File |
-|---|---|
-| macOS · Apple Silicon (M1–M4) | [`dot-macos-apple-silicon.dmg`](https://github.com/anikchand461/dot/releases/latest/download/dot-macos-apple-silicon.dmg) |
-| macOS · Intel | [`dot-macos-intel.dmg`](https://github.com/anikchand461/dot/releases/latest/download/dot-macos-intel.dmg) |
-| Windows · x64 | [`dot.exe`](https://github.com/anikchand461/dot/releases/latest/download/dot.exe) |
-| Windows · ARM64 | [`dot-arm64.exe`](https://github.com/anikchand461/dot/releases/latest/download/dot-arm64.exe) |
-| Linux · x64 | [`dot-linux-amd64.tar.gz`](https://github.com/anikchand461/dot/releases/latest/download/dot-linux-amd64.tar.gz) |
-| Linux · ARM64 | [`dot-linux-arm64.tar.gz`](https://github.com/anikchand461/dot/releases/latest/download/dot-linux-arm64.tar.gz) |
-| Android tablets | [`dot-android-tab.apk`](https://github.com/anikchand461/dot/releases/latest/download/dot-android-tab.apk) (arm64, Android 9+) |
-| Android phones | [`dot-android-mobile.apk`](https://github.com/anikchand461/dot/releases/latest/download/dot-android-mobile.apk) (arm64, Android 9+) |
-
-Once installed, dot! updates itself: click **Update** when a new version is out.
-
-- **macOS:** open the `.dmg` and drag dot! to Applications. The app isn't notarized by Apple yet, so if macOS says it can't be opened, run `xattr -dr com.apple.quarantine /Applications/dot.app` once.
-- **Windows:** just run the `.exe`. If SmartScreen appears, click *More info → Run anyway*.
-- **Linux:** unpack the tarball and run `./install.sh`. Needs Ubuntu 22.04, Debian 12 or newer.
-
-### Build it yourself
-
-dot! runs on **macOS, Windows and Linux**.
-
-| Platform | Command | Result |
-|---|---|---|
-| macOS · Apple Silicon | `./scripts/package-macos.sh arm64` | `build/macos-apple-silicon/dot.app` + `build/dot-macos-apple-silicon.dmg` |
-| macOS · Intel | `./scripts/package-macos.sh amd64` | `build/macos-intel/dot.app` + `build/dot-macos-intel.dmg` |
-| Windows · x64 / ARM64 | `./scripts/build-windows.sh` | `build/dot.exe`, `build/dot-arm64.exe` |
-| Linux · x64 / ARM64 (on Linux) | `./scripts/build-linux.sh` | `build/dot-linux-<arch>.tar.gz` |
-| Linux, from macOS/Windows | `./scripts/build-linux-docker.sh` | same, built in Docker |
-
-Requirements:
-- [Go 1.26+](https://go.dev/dl/).
-- **macOS 12+:** Xcode Command Line Tools (`xcode-select --install`).
-- **Windows:** nothing else; it cross-compiles from any OS.
-- **Linux:** a C compiler and the window-system headers listed at the top of `scripts/build-linux.sh`.
-
-On Linux, unpack the tarball and run `./install.sh`. It installs for the current user (no root): the `dot` command, an app-menu entry, icons, and the `.dott`/`.xopp` file types. Pasting images uses `wl-paste` (Wayland) or `xclip` (X11).
-
-### Run from source
+Run it straight from the source:
 
 ```sh
 go run ./cmd/dot                        # opens Home
 go run ./cmd/dot ~/notes/lecture.xopp   # opens a notebook (also .dott or .pdf)
+go test ./...                           # ink, shapes, file round trips, PDF export, live rooms, UI snapshots
 ```
 
-## Using dot!
+Or package it:
 
-| Key | Action |
-|---|---|
-| **V P H E S B T L G** | Select · Pen · Highlighter · Eraser · Shapes · Fill · Text · Laser · Pan |
-| **A** | Select objects: click one, or drag a box around several |
-| **Space** (hold) | Pan with any tool |
-| **[ ]** | Thinner / thicker |
-| **⌘Z / ⇧⌘Z** | Undo / redo |
-| **⌘C ⌘X ⌘V ⌘D** | Copy · cut · paste (ink, images or text) · duplicate |
-| **⌘← ⌘↑ ⌘→ ⌘↓** | Add a connected box next to the selected box (flowcharts) |
-| **⌘G ⇧⌘G** | Group the selection · ungroup |
-| **⌘] ⌘[** | Bring the selection to front · send it to back |
-| **⇧⌘L** | Lock the selection in place (unlock from the Select panel) |
-| **Z** | Zoom writing window |
-| **I** | Eyedropper: pick a colour from the page |
-| **⌘K** | Link the selection to a web page or a page of the notebook (clickable in exported PDFs) |
-| **1 … 8** | Switch to a favourite pen |
-| **⌘S / ⇧⌘S / ⌘O / ⌘N** | Save · save as · open · new notebook |
-| **⇧⌘N** | New window |
-| **⌘E** | Export PDF |
-| **⌘ + scroll, pinch** | Zoom; two-finger double-tap = smart zoom |
-| **F** | Focus mode |
-| **?** | All shortcuts |
-
-On Windows and Linux use **Ctrl** instead of ⌘.
-
-A few habits that help:
-- **Draw and hold** at the end of a stroke to snap it into a clean line, rectangle, triangle or circle.
-- **Select a box** and drag one of its **+** handles to another box to connect them; click a **+** for a connected copy.
-- **Double-click an arrow** to write a label on it. Drag the round knob at a selection's bottom-right to **rotate** it.
-- The menu has **Take the tour** to see the guided tour again.
-- **Double-click a shape** to type a label inside it.
-- **Select an arrow** and drag its middle dot to bend it.
-- **Scroll past the last page** to add a new one.
-- **Page setup** (top-right, on hover) lets you choose paper, colors, size and a background image, and **"Use this page as default"** for new notebooks.
-
-### Live rooms
-
-Write in one notebook with friends, each on their own computer. Live rooms need you to be signed in (Settings → Account).
-
-1. **Create room** (Home, left side) starts a room in a new notebook; to share a notebook you already have, open it and choose **Start a room** from the people button (top right). Either way you get a **code** like `K7PQ-3MXA`: copy it and send it any way you like.
-2. Your friend clicks **Join room**, types the code, and the notebook opens for them.
-3. Everyone writes. Strokes, shapes, moving or resizing a selection, erasing and typing show for the others **while you do them**, along with each person's pointer and name. The people button (top right) shows who's in the room.
-4. **Leave** any time: a guest's copy is saved on their computer as `Notebook (from Host).dott`, and **Save a copy…** works whenever you like. The host can **Leave** (the others carry on; the first to join takes over) or **End for everyone**.
-
-How it works: the computers connect **directly** (WebRTC, encrypted). dot!'s server is only a meeting point. It keeps room codes in memory and passes on the few short messages needed to connect, then gets out of the way. It never sees or stores the notebook. A guest stops talking to it as soon as they're connected; the host stops after 10 minutes without edits.
-
-### Files
-
-| Format | What it is |
-|---|---|
-| **`.dott`** | dot!'s own notebook: one self-contained file (zip) with the notes, background images, the annotated PDF and a preview. The default for new notebooks. |
-| **`.xopp`** | The Xournal++ format, read and written compatibly. Choose it on Home if you go back and forth with Xournal++. |
-| `.pdf` | Open to annotate; ⌘E exports an annotated PDF. |
-
-Notebooks are saved in your **save folder** (`~/Documents/dot` by default). Change it from the folder button on Home, or the logo menu → Save folder. Older `.ink` files from before the rename still open.
-
-## How it's built
-
-dot! is written in **Go** with **[Gio](https://gioui.org)**, an immediate-mode GUI toolkit that draws everything on the GPU. There's no web view and no Electron; each platform gets one native executable.
-
-### Architecture
-
-<p align="center">
-  <img src="docs/public/images/hld.png" alt="dot! high-level design: the app on the user's device with its local folders, the Go + Gin backend on Render with Neon Postgres, Google sign-in, GitHub releases, and live rooms where contributors connect directly to the host over WebRTC" width="100%">
-</p>
-
-Notebooks stay on your computer: they only ever travel directly to the people in a live room. The backend handles sign-in, Analytics backup, the leaderboard and introductions for live rooms, and stores numbers only.
-
-```
-cmd/dot/             entry point (one window per notebook)
-internal/ink/        stroke engine: pressure curve, pen styles, smoothing, taper, shape recognition
-internal/input/      stylus pressure (macOS NSEvent, Windows Ink) and trackpad gestures, with a speed-based fallback
-internal/document/   notebook model, .xopp / .dott read & write, undo/redo
-internal/canvas/     pages, zoom/pan, tools, GPU rendering (chunked, culled, cached page pictures)
-internal/export/     vector PDF writer (embedded fonts), annotated-PDF export, PNG
-internal/pdf/        PDFium (Chrome's PDF engine) via WebAssembly: no C libraries needed
-internal/ui/         Home, tool dock, panels, menus, shortcuts
-internal/live/       live rooms: WebRTC links (pion), syncing notebooks by content hash, host hand-over
-web-server/          accounts, stats, leaderboard and the rooms' meeting point (Go + Gin, Postgres)
-internal/clipboard/  system clipboard images/text (macOS, Windows, Linux)
-internal/trash/      move to Trash / Recycle Bin
-assets/              logo.png (source) + generated icons  ·  ./scripts/make-icons.sh
-packaging/linux/     .desktop entry, MIME types, install.sh
-```
-
-Design notes:
-- **Smooth ink:**
-  - The live stroke goes through the same spline smoothing as the final stroke, so nothing jumps when you lift the pen.
-  - Pressure comes from native OS events, matched to Gio's pointer events by timestamp.
-- **Fast rendering:**
-  - Each page's ink is recorded in small chunks: an edit re-records only its chunk, and chunks off screen aren't drawn.
-  - When zoomed far out, pages are drawn from cached pictures.
-  - Pages, paper and ruling are drawn as rectangles and thin strips, so the GPU never needs screen-sized scratch textures for them.
-  - Rendered PDF pages stay within a memory budget; older ones keep a small stand-in.
-  - Home previews of `.xopp` notebooks are cached on disk (in the user cache folder) and shared between windows.
-- **Never blocks:** saving, opening and PDF rendering run in the background. Autosave writes a snapshot, so drawing never pauses.
-- **Live rooms:** every item is named by a hash of its contents, so computers send only what changed (added, removed, reordered). Pictures and PDFs go once each. What you're doing but haven't finished (a stroke, a move, typing) rides along with your pointer every 40 ms, so the others see it happen.
-- **Fonts:** the handwriting fonts are bundled under the SIL Open Font License (see `internal/canvas/fonts/`).
-
-Run the tests with `go test ./...`. They cover ink, shape recognition, file round trips (including real Xournal++ notebooks), PDF export and UI snapshots.
+| Platform | Command | Result |
+|---|---|---|
+| macOS · Apple Silicon | `./scripts/package-macos.sh arm64` | `build/macos-apple-silicon/dot.app` + `.dmg` |
+| macOS · Intel | `./scripts/package-macos.sh amd64` | `build/macos-intel/dot.app` + `.dmg` |
+| Windows · x64 / ARM64 | `./scripts/build-windows.sh` | `build/dot.exe`, `build/dot-arm64.exe` |
+| Linux · x64 / ARM64 (on Linux) | `./scripts/build-linux.sh` | `build/dot-linux-<arch>.tar.gz` |
+| Linux, from macOS/Windows | `./scripts/build-linux-docker.sh` | same, built in Docker |
+| Android tablet / phone | `./android_tab/build.sh`, `./android_mobile/build.sh` | `.apk` (see each folder's README) |
 
 ## Roadmap
 
@@ -454,9 +458,13 @@ Run the tests with `go test ./...`. They cover ink, shape recognition, file roun
 - Smaller "Small" PDFs for ink-heavy notebooks (simplify strokes)
 - Benchmarks on Windows and Linux
 
+## Contributing
+
+Bug reports, fixes and ideas are welcome. See **[CONTRIBUTING.md](CONTRIBUTING.md)** for how to set up, where code lives and what a pull request needs. Found a security problem? Please report it privately: see **[SECURITY.md](SECURITY.md)**.
+
 ## License
 
-dot! is open source under the [Apache License 2.0](LICENSE). You can use, change and share it, including commercially, as long as you keep the license and copyright notices and say what you changed.
+dot! is open source under the [Apache License 2.0](LICENSE). You can use, change and share it, including commercially, as long as you keep the license and copyright notices (see [NOTICE](NOTICE)) and say what you changed.
 
 Copyright 2026 Anik Chand.
 
