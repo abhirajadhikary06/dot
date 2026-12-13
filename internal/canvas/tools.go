@@ -340,7 +340,7 @@ func (c *Canvas) cancelGesture() {
 			c.bend = nil
 		}
 	case gConnect:
-		c.connect = nil
+		c.conn = nil
 	case gErase:
 		if len(c.erased) > 0 {
 			c.History.Push(c.Doc, c.erased)
