@@ -187,10 +187,10 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: macos-14       # Apple Silicon (M1) – native arm64
+            runner: macos-15       # Apple Silicon – native arm64
             name: apple-silicon
           - arch: amd64
-            runner: macos-13       # Intel – last Intel-only runner
+            runner: macos-15-intel # Intel (macos-13 was retired)
             name: intel
     runs-on: ${{ matrix.runner }}
     steps:

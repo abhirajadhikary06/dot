@@ -63,10 +63,10 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: macos-14
+            runner: macos-15
             name: apple-silicon
           - arch: amd64
-            runner: macos-13
+            runner: macos-15-intel
             name: intel
     runs-on: ${{ matrix.runner }}
     steps:
