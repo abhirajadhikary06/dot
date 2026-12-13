@@ -44,7 +44,7 @@ func rcHeat(sec int64) color.NRGBA {
 	if sec <= 0 {
 		return rcLine
 	}
-	return heatShade(sec, heatDarkLo, heatDarkHi)
+	return heatShade(sec, heatDarkStops)
 }
 
 func rcLabel(gtx C, th *material.Theme, s string, col color.NRGBA, size float32, w font.Weight) D {
