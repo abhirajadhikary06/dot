@@ -81,9 +81,14 @@ I take my notes in **Xournal++**. It's a great, honest, open-source app: it hand
 | 🔒 **Offline & private** | No account needed, no cloud, no telemetry. Notebooks are files in a folder you choose, autosaved every 20 s. They leave your computer only when you share them in a live room, directly with the people in it. |
 
 <p align="center">
-    <img src="docs/public/images/notes.png" alt="Handwritten notes in dot!: tables, highlights and working" width="425">
-    &nbsp;
-    <img src="docs/public/images/split.png" alt="Split view: notes on one side, the pen panel on the other" width="425">
+  <img src="docs/public/images/notes.png" alt="Handwritten notes in dot!: tables, highlights and working" width="860">
+</p>
+
+<p align="center">
+  <img src="docs/public/images/split.png" alt="Split view: two notebooks side by side" width="860">
+</p>
+
+<p align="center">
   <img src="docs/public/images/home.png" alt="Home: all your notebooks, templates and the notebook folder" width="860">
 </p>
 
