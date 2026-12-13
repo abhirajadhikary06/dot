@@ -22,6 +22,7 @@ import (
 	"dot/internal/canvas"
 	"dot/internal/document"
 	"dot/internal/ink"
+	"dot/internal/plot"
 	"dot/internal/update"
 )
 
@@ -366,6 +367,11 @@ func (a *App) canvasArea(gtx C) D {
 	sx := dock.Max.X - gtx.Dp(6) - a.favRowW
 	a.tourUI.style = image.Rect(sx-gtx.Dp(36), dock.Min.Y+gtx.Dp(4), sx, dock.Max.Y-gtx.Dp(4))
 	a.tourUI.favs = image.Rect(sx, dock.Min.Y+gtx.Dp(4), max(sx+gtx.Dp(40), dock.Max.X-gtx.Dp(6)), dock.Max.Y-gtx.Dp(4))
+	// The instruments button is just before the colour button, a separator
+	// between: its row of instruments hangs under it.
+	ix := a.tourUI.style.Min.X - gtx.Dp(9) - gtx.Dp(2)
+	a.instBar.at = image.Rect(ix-gtx.Dp(36), a.tourUI.style.Min.Y, ix, a.tourUI.style.Max.Y)
+	a.instRow(gtx)
 	quick := a.quickFor()
 	a.pop(gtx, "quickbar", func() bool { return a.showStyle && quick }, popSlide(gtx, 0, -10), func(gtx C) {
 		at(gtx, layout.N, layout.Inset{Top: top}, a.quickBar)
@@ -450,7 +456,7 @@ func (a *App) dock(gtx C) D {
 				}))
 			}
 		}
-		children = append(children, layout.Rigid(vsep), layout.Rigid(a.styleButton), layout.Rigid(a.favRow))
+		children = append(children, layout.Rigid(vsep), layout.Rigid(a.instButton), layout.Rigid(vsep), layout.Rigid(a.styleButton), layout.Rigid(a.favRow))
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	})
 }
@@ -900,10 +906,15 @@ func (a *App) selectionBar(gtx C) {
 		return
 	}
 	a.floatBar(gtx, r, func(gtx C) D {
-		ch := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selDelete, gDelete, false, "Delete  Del") }),
-			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selDup, gCopy, false, tip("Duplicate", actDuplicate)) }),
+		var ch []layout.FlexChild
+		if a.cv.SelectionAttr(plot.SpecAttr) != "" { // a graph: change its formulas
+			ch = append(ch, layout.Rigid(func(gtx C) D {
+				return layout.Inset{Top: 6}.Layout(gtx, func(gtx C) D { return a.chip(gtx, &a.graphUI.edit, "Edit graph", true) })
+			}), layout.Rigid(vsep))
 		}
+		ch = append(ch,
+			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selDelete, gDelete, false, "Delete  Del") }),
+			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selDup, gCopy, false, tip("Duplicate", actDuplicate)) }))
 		if a.cv.CanCrop() {
 			ch = append(ch, layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selCrop, gCrop, false, "Crop image") }))
 		}

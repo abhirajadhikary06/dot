@@ -97,6 +97,10 @@ const (
 	actSetup      action = "pageSetup"
 	actStickers   action = "stickers"
 	actSplit      action = "splitView"
+	actGraph      action = "insertGraph"
+	actRuler      action = "ruler"
+	actSetSquare  action = "setSquare"
+	actProtractor action = "protractor"
 )
 
 // scope is where a shortcut works.
@@ -202,6 +206,9 @@ var actionDefs = []actionDef{
 	{actText, "Tools", "Text", kb(0, "T")},
 	{actLaser, "Tools", "Laser pointer", kb(0, "L")},
 	{actHand, "Tools", "Pan", kb(0, "G")},
+	{actRuler, "Tools", "Ruler: show · put away", kb(kShift, "R")},
+	{actSetSquare, "Tools", "Set square: show · put away", kb(kShift, "T")},
+	{actProtractor, "Tools", "Protractor: show · put away", kb(kShift, "A")},
 	{actEyedropper, "Tools", "Eyedropper", kb(0, "I")},
 	{actThinner, "Tools", "Thinner", kb(0, "[")},
 	{actThicker, "Tools", "Thicker", kb(0, "]")},
@@ -222,6 +229,7 @@ var actionDefs = []actionDef{
 	{actInsImage, "Insert & export", "Insert an image…", kb(kSC|kShift, "I")},
 	{actInsPDF, "Insert & export", "Insert PDF pages…", kb(kSC|kShift, "P")},
 	{actInsPicPage, "Insert & export", "Picture as a new page…", kb(kSC|kShift, "M")},
+	{actGraph, "Insert & export", "Graph of a formula…", kb(kShift, "G")},
 	{actExportPNG, "Insert & export", "Export the page as PNG…", kb(kSC|kShift, "E")},
 	{actStickers, "Insert & export", "Stickers", kb(kShift, "K")},
 	{actMenu, "Insert & export", "Open the menu", kb(0, "M")},

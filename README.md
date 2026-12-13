@@ -82,6 +82,8 @@ I take my notes in **Xournal++**. It's a great, honest, open-source app: it hand
 | 🏠 **Home** | All your notebooks as cards with live previews: search, pin, tag, rename, and move to Trash. **⌘H** brings you back from any notebook. |
 | 🔎 **Search everything (⌘P)** | One box for notebooks, pages like Analytics, any setting, and any shortcut. Typos are fine: "dark mode" finds Theme. |
 | 🪟 **Windows & split view** | Each window has its own notebook, undo and tools (⇧⌘N), and **split view** puts two notebooks side by side, e.g. a PDF and your notes. |
+| 📈 **2D & 3D graphs** | **⇧G** (Insert › Graph): type formulas as on paper and a real graph lands on the page as ink you can move, resize and write on. **2D:** `sin(x)`, `x² − 3`, `√x`, `|x|`, lines `x = 2`, curves `(cos t, sin t)`. **3D:** surfaces `sin(x)cos(y)`, planes `x = 1`, curves `(cos t, sin t, t)`, shaded and seen from the angle you **drag it to** in the preview, then inserted as one flat picture of that view. Several in one graph, each in its own colour. Select a graph and choose **Edit graph** to change it. Works offline. |
+| 📐 **Ruler, set square & protractor** | The ruler button on the tool bar (or **⇧R / ⇧T / ⇧A**) puts a 15 cm ruler, a 45° set square or a protractor on the page. Drag to move, turn by its knob (clicks to 15° steps); start a stroke near an edge and it follows it, dead straight or exactly round, showing the length or angle as you draw. |
 | 👥 **Live rooms** | Write in one notebook **together, in real time**, each on your own computer. Strokes, shapes and typing show **as they happen**. See [Live rooms](#live-rooms). |
 | 📊 **Analytics & badges** | Your writing time, streaks, most-used tools, badges and levels, all kept on your computer. Sign in (optional) to back them up and join the leaderboard. |
 | ⌨️ **Shortcuts your way** | Change any shortcut; clashes are caught, with a one-click swap. |
@@ -152,6 +154,8 @@ Once installed, dot! updates itself: click **Update** when a new version is out.
 | **⌘E** | Export (PDF or PNG) |
 | **⌘P** | Search everything |
 | **⌘ + scroll, pinch** | Zoom; two-finger double-tap = smart zoom |
+| **⇧G** | Insert a 2D or 3D graph |
+| **⇧R / ⇧T / ⇧A** | Ruler · set square · protractor (again to put it away) |
 | **F** | Focus mode |
 | **?** | All shortcuts |
 
@@ -239,6 +243,7 @@ internal/live/       live rooms: WebRTC links (Pion), syncing notebooks by conte
 internal/stats/      writing time, streaks, badges and levels
 internal/account/    optional sign-in, stats backup, leaderboard
 internal/update/     update check and self-install
+internal/plot/       2D and 3D graphs: reads formulas like 3sin(2x), draws axes, grids, curves and shaded surfaces as ink
 internal/clipboard/  system clipboard images/text (macOS, Windows, Linux)
 internal/trash/      move to Trash / Recycle Bin
 android_tab/         the Android tablet app

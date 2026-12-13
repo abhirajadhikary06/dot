@@ -100,6 +100,7 @@ func (a *App) toolActive(t canvas.Tool) bool {
 
 // handleClicks applies every button press for this frame before layout.
 func (a *App) handleClicks(gtx C) {
+	a.instClicks(gtx)
 	cv := a.cv
 	for i := range a.tools {
 		if a.tools[i].Clicked(gtx) {
@@ -373,6 +374,12 @@ func (a *App) handleClicks(gtx C) {
 	}
 	if a.selDelete.Clicked(gtx) {
 		cv.DeleteSelection()
+	}
+	// Edit graph, on a graph's bar. Like every button on the bar, it's
+	// handled here, before the bar is drawn: drawing a button uses up
+	// clicks nobody has handled yet.
+	if a.graphUI.edit.Clicked(gtx) && !a.graphUI.on {
+		a.openGraphDialog(gtx)
 	}
 	if a.selDup.Clicked(gtx) {
 		cv.DuplicateSelection()

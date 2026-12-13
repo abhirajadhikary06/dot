@@ -114,6 +114,11 @@ func (c *Canvas) press(gtx layout.Context, e pointer.Event) {
 		c.gesture, c.panLast = gPan, e.Position
 		return
 	}
+	if c.follow != nil && c.follow.page == page && (c.Tool == Pen || c.Tool == Highlighter) {
+		pt = c.follow.project(pt) // starting on the instrument's edge
+	} else {
+		c.follow = nil
+	}
 	c.gPage, c.gStart, c.gLast = page, pt, pt
 	switch c.Tool {
 	case Pen, Highlighter:
@@ -179,7 +184,10 @@ func (c *Canvas) drag(gtx layout.Context, e pointer.Event) {
 	}
 	pt := c.local(c.gPage, e.Position)
 	switch c.gesture {
+	case gInstMove, gInstRotate:
+		c.instDrag(pt)
 	case gInk:
+		pt = c.guided(pt)
 		if c.snapped || e.Kind == pointer.Release {
 			return
 		}
@@ -191,7 +199,7 @@ func (c *Canvas) drag(gtx layout.Context, e pointer.Event) {
 		if c.zoom == nil || !c.zoom.inPanel {
 			for _, m := range c.Input.Merged(e.Time) {
 				if m.T > c.inkT && m.T < e.Time {
-					c.engine.Add(c.local(c.gPage, e.Position.Add(m.Off)), m.Pressure, 0.6/c.scale, m.T)
+					c.engine.Add(c.guided(c.local(c.gPage, e.Position.Add(m.Off))), m.Pressure, 0.6/c.scale, m.T)
 					c.inkT = m.T
 				}
 			}
@@ -269,7 +277,12 @@ func (c *Canvas) release(gtx layout.Context, e pointer.Event) {
 	switch c.gesture {
 	case gInk:
 		if !c.snapped {
-			pts, ws := c.engine.Finish(c.local(c.gPage, e.Position))
+			pts, ws := c.engine.Finish(c.guided(c.local(c.gPage, e.Position)))
+			if c.follow != nil { // smoothing rounds a little off a curve: back onto the edge
+				for i, p := range pts {
+					pts[i] = c.follow.project(p)
+				}
+			}
 			c.live.Points = pts
 			if c.live.Widths != nil {
 				c.live.Widths = ws
@@ -324,12 +337,13 @@ func (c *Canvas) release(gtx layout.Context, e pointer.Event) {
 	case gCrop:
 		c.crop.handle = -1
 	}
-	c.gesture, c.live, c.gPage, c.hot, c.guides = gNone, nil, nil, [2]*document.Stroke{}, nil
+	c.gesture, c.live, c.gPage, c.hot, c.guides, c.follow = gNone, nil, nil, [2]*document.Stroke{}, nil, nil
 }
 
 // cancelGesture discards an in-progress gesture (e.g. on pointer.Cancel)
 // without committing unfinished ink, shapes, bends, or connectors.
 func (c *Canvas) cancelGesture() {
+	c.follow = nil
 	switch c.gesture {
 	case gBend:
 		if c.bend != nil {
@@ -386,7 +400,7 @@ func (c *Canvas) refreshLive() {
 // checkHold implements "draw and hold": keeping the pen still for a
 // moment at the end of a stroke snaps it to a clean shape.
 func (c *Canvas) checkHold(gtx layout.Context) {
-	if c.gesture != gInk || c.snapped || !c.SnapShapes || len(c.engine.Points) < 5 {
+	if c.gesture != gInk || c.snapped || !c.SnapShapes || len(c.engine.Points) < 5 || c.follow != nil {
 		return
 	}
 	if wait := c.lastMove.Add(holdSnap); gtx.Now.Before(wait) {

@@ -211,6 +211,10 @@ var paletteWords = map[action]string{
 	actFind:        "search",
 	actPages:       "thumbnails overview",
 	actSetup:       "paper background size template",
+	actGraph:       "plot function equation maths math chart curve sin cos parabola axes formula",
+	actRuler:       "straight line measure length cm mm straightedge geometry",
+	actSetSquare:   "triangle 45 degrees right angle geometry straight line",
+	actProtractor:  "angle degrees measure geometry arc circle",
 	actAnnotate:    "pdf",
 }
 

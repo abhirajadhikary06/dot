@@ -29,6 +29,7 @@ type menuState struct {
 	sel, undo, redo           bool
 	tool                      canvas.Tool
 	arrow                     bool
+	instrument                canvas.InstrumentKind
 	recent                    []string
 	newer                     string // a version to update to
 }
@@ -119,7 +120,7 @@ func (m *menuWindow) note(gtx C, a *App) {
 func (a *App) menuState(gtx C) menuState {
 	st := menuState{home: a.home, light: lightTheme, focus: a.focus, page: a.homePage(), busy: a.menuBusy(),
 		typing: a.focusedEditor(gtx) != nil, sel: a.cv.HasSelection(), undo: a.hist.CanUndo(), redo: a.hist.CanRedo(),
-		tool: a.cv.Tool, arrow: a.arrowSel, recent: slices.Clone(a.cfg.Recent)}
+		tool: a.cv.Tool, arrow: a.arrowSel, instrument: a.cv.Instrument(), recent: slices.Clone(a.cfg.Recent)}
 	if rel, ok := newerRelease(); ok {
 		st.newer = rel.Version
 	}
@@ -129,7 +130,7 @@ func (a *App) menuState(gtx C) menuState {
 // menuBusy: something is up that must be dealt with first.
 func (a *App) menuBusy() bool {
 	h := &a.homeUI
-	return a.loading != "" || a.tourUI.on || (a.exportUI.on || a.pngUI.on) && !a.home || a.linkUI.on || a.keysUI.recording != "" ||
+	return a.loading != "" || a.tourUI.on || (a.exportUI.on || a.pngUI.on || a.graphUI.on) && !a.home || a.linkUI.on || a.keysUI.recording != "" ||
 		a.home && (h.confirmDelete != nil || h.tagEdit.path != "")
 }
 
@@ -238,7 +239,7 @@ func menus(st menuState, native bool) []menubar.Menu {
 	}
 
 	insert := []menubar.Item{act("Page", actAddPage), act("Duplicate of This Page", actCopyPage), sep, act("Image…", actInsImage),
-		act("PDF Pages…", actInsPDF), act("Picture as a New Page…", actInsPicPage), sep, act("Sticker", actStickers), act("Link…", actLink)}
+		act("PDF Pages…", actInsPDF), act("Picture as a New Page…", actInsPicPage), act("Graph…", actGraph), sep, act("Sticker", actStickers), act("Link…", actLink)}
 
 	var tools []menubar.Item
 	for _, t := range []struct {
@@ -251,6 +252,10 @@ func menus(st menuState, native bool) []menubar.Menu {
 		on := !st.home && st.tool == t.tool && (t.tool != canvas.Select || st.arrow == (t.id == actArrow))
 		tools = append(tools, tick(act(t.label, t.id), on))
 	}
+	tools = append(tools, sep,
+		tick(act("Ruler", actRuler), !st.home && st.instrument == canvas.Ruler),
+		tick(act("Set Square", actSetSquare), !st.home && st.instrument == canvas.SetSquare),
+		tick(act("Protractor", actProtractor), !st.home && st.instrument == canvas.Protractor))
 	tools = append(tools, sep, act("Colour and Thickness", actStyle), act("Next Pen Type", actNextPen), act("Eyedropper", actEyedropper),
 		act("Thinner", actThinner), act("Thicker", actThicker), act("Save Pen as a Favourite", actSaveFav))
 

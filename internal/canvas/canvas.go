@@ -272,7 +272,14 @@ type Canvas struct {
 	badges   []badge           // link badges drawn this frame, for clicks
 	// OnOpenLink opens a web link (page links are followed here).
 	OnOpenLink func(link string)
-	clipboard  []document.Item
+	// The geometry instrument out (instruments.go), the edge the stroke
+	// being drawn follows, and what moving or turning it started from.
+	inst                 *instrument
+	follow               *edgeGuide
+	instGrab             f32.Point
+	instFrom, instAngle0 float32
+	instDp               float32 // px per dp, as last drawn
+	clipboard            []document.Item
 
 	caches map[*document.Page]*pageCache
 	frame  uint64
@@ -316,6 +323,8 @@ const (
 	gCrop
 	gBend
 	gLaser
+	gInstMove   // moving the ruler (or set square, protractor)
+	gInstRotate // turning it by its knob
 	gLasso
 	gMove
 	gScale
@@ -350,6 +359,7 @@ func New(doc *document.Document, hist *document.History, in *input.Provider, th 
 
 // SetDocument swaps in a freshly loaded or new document.
 func (c *Canvas) SetDocument(d *document.Document) {
+	c.inst, c.follow = nil, nil
 	c.Doc = d
 	c.live, c.erased, c.gesture, c.sel, c.editing, c.crop = nil, nil, gNone, nil, nil, nil
 	c.pan = f32.Point{}
@@ -783,6 +793,7 @@ func (c *Canvas) Layout(gtx layout.Context) layout.Dimensions {
 		in()
 	}
 	c.drawGhosts(gtx)
+	c.drawInstrument(gtx)
 	c.drawAddPage(gtx)
 	c.drawSelectionChrome(gtx)
 	c.drawSproutHandles(gtx)
@@ -830,10 +841,15 @@ func (c *Canvas) cursor() pointer.Cursor {
 		return pointer.CursorPointer
 	case c.gesture == gPan:
 		return pointer.CursorGrabbing
+	case c.gesture == gInstMove:
+		return pointer.CursorGrabbing
 	case c.gesture == gNone && c.hovering && c.overAddButton(c.hover):
 		return pointer.CursorPointer
 	case c.SpacePan || c.Tool == Hand:
 		return pointer.CursorGrab
+	case c.gesture == gNone && c.instHover():
+		cur, _ := c.instCursor()
+		return cur
 	case c.Tool == Eraser: // drawn by the canvas
 		return pointer.CursorNone
 	case c.Tool == Pen, c.Tool == Highlighter:
@@ -1109,6 +1125,11 @@ func (c *Canvas) handleEvents(gtx layout.Context) {
 				c.gesture, c.gPage = gNone, nil
 				c.OnAddPage()
 				continue
+			}
+			c.follow = nil
+			if !c.SpacePan && c.Tool != Hand && !e.Buttons.Contain(pointer.ButtonSecondary) && !e.Buttons.Contain(pointer.ButtonTertiary) &&
+				c.instPress(gtx, e) {
+				continue // moving or turning the instrument
 			}
 			if e.Source == pointer.Touch && !c.fingerWrites() || c.SpacePan || c.Tool == Hand ||
 				e.Buttons.Contain(pointer.ButtonSecondary) || e.Buttons.Contain(pointer.ButtonTertiary) {

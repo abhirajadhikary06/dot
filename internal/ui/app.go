@@ -383,7 +383,7 @@ type App struct {
 	saving       bool          // a background save is running
 	saveMu       sync.Mutex    // serialises notebook writes
 	saveSeq      atomic.Uint64 // newest save sequence; stale saves skip writing
-	loading      string // name of a notebook being opened in the background
+	loading      string        // name of a notebook being opened in the background
 	lastFrame    atomic.Int64
 	onHome       atomic.Bool                // Home is showing (for the folder watch)
 	watch        atomic.Pointer[watchState] // what the folder watch looks at
@@ -453,6 +453,8 @@ type App struct {
 	dropper, selLock, unlockAll, unlockOne widget.Clickable
 	zoomBtn                                widget.Clickable
 	linkUI                                 linkState
+	graphUI                                graphState   // Insert › Graph (graphdlg.go)
+	instBar                                instBarState // the ruler · set square · protractor button (instbar.go)
 	findUI                                 findState
 	liveUI                                 liveState    // working on the notebook with others
 	liveCopy                               bool         // the notebook is someone else's, from a session: not saved by itself
@@ -752,6 +754,7 @@ func (a *App) notify(msg string) {
 }
 
 func (a *App) setDocument(d *document.Document, path string) {
+	a.graphUI.on = false
 	a.resetExport()
 	a.dropFind()
 	a.doc, a.path = d, path
@@ -1619,6 +1622,7 @@ func (a *App) layout(gtx C) {
 	a.exportDialog(gtx)
 	a.pngExportDialog(gtx)
 	a.linkDialog(gtx)
+	a.graphDialog(gtx)
 	a.palette(gtx)
 }
 
@@ -1682,7 +1686,7 @@ func (a *App) typing(gtx C) bool {
 		gtx.Source.Focused(&a.penPicker.hex) || gtx.Source.Focused(&a.paperPicker.hex) ||
 		gtx.Source.Focused(&a.fillPicker.hex) || gtx.Source.Focused(&a.homeUI.search) ||
 		gtx.Source.Focused(&a.homeUI.renameEd) || gtx.Source.Focused(&a.homeUI.tagEdit.ed) || gtx.Source.Focused(&a.exportUI.from) ||
-		gtx.Source.Focused(&a.exportUI.to) || gtx.Source.Focused(&a.linkUI.field) ||
+		gtx.Source.Focused(&a.exportUI.to) || gtx.Source.Focused(&a.linkUI.field) || a.graphTyping(gtx) ||
 		gtx.Source.Focused(&a.exportUI.header) || gtx.Source.Focused(&a.statsUI.confirmEd) ||
 		a.findUI.on && gtx.Source.Focused(&a.findUI.field) || a.paletteUI.on || a.searchingShortcuts(gtx) || a.liveTyping(gtx)
 }
@@ -1776,6 +1780,12 @@ func (a *App) handleKeys(gtx C) {
 				a.saveExport()
 			case key.NameEscape:
 				a.cancelExport()
+			}
+			continue
+		}
+		if a.graphUI.on && !a.home {
+			if e.Name == key.NameEscape {
+				a.graphUI.on = false
 			}
 			continue
 		}
@@ -1948,6 +1958,14 @@ func (a *App) runAction(gtx C, act action) {
 		return
 	}
 	switch act {
+	case actRuler:
+		a.cv.ShowInstrument(canvas.Ruler)
+	case actSetSquare:
+		a.cv.ShowInstrument(canvas.SetSquare)
+	case actProtractor:
+		a.cv.ShowInstrument(canvas.Protractor)
+	case actGraph:
+		a.openGraphDialog(gtx)
 	case actPalette:
 		a.openPalette()
 	case actSettings:
