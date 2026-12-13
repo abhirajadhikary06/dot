@@ -19,12 +19,6 @@
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue"></a>
 </p>
 
-
-
-https://github.com/user-attachments/assets/1e147568-762b-472f-91ed-9ac0648cce43
-
-
-
 <p align="center">
   <a href="https://www.producthunt.com/posts/dot-22d0e82e-f6ef-4a08-a2f2-3d18724cb9c3?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-dot" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1337431&theme=neutral" alt="dot! on Product Hunt" width="250" height="54"></a>
 </p>
@@ -38,6 +32,8 @@ https://github.com/user-attachments/assets/1e147568-762b-472f-91ed-9ac0648cce43
   <a href="#dot-vs-xournal">⚖️ vs Xournal++</a> &nbsp;·&nbsp;
   <a href="https://dev.to/anikchand461/my-notes-app-idles-at-0-cpu-34kc">📝 DEV post</a>
 </p>
+
+https://github.com/user-attachments/assets/1e147568-762b-472f-91ed-9ac0648cce43
 
 <p align="center">
   <img src="docs/public/images/editor.png" alt="dot!: rainbow handwriting, the main menu and page setup" width="860">
