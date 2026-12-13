@@ -27,6 +27,7 @@
   <a href="https://dot-docs-brown.vercel.app/"><b>🌐 Website</b></a> &nbsp;·&nbsp;
   <a href="#download"><b>⬇️ Download</b></a> &nbsp;·&nbsp;
   <a href="#features">✨ Features</a> &nbsp;·&nbsp;
+  <a href="#tech-stack">🧰 Tech stack</a> &nbsp;·&nbsp;
   <a href="#how-its-built">🏗️ Architecture</a> &nbsp;·&nbsp;
   <a href="#dot-vs-xournal">⚖️ vs Xournal++</a> &nbsp;·&nbsp;
   <a href="https://dev.to/anikchand461/my-notes-app-idles-at-0-cpu-34kc">📝 DEV post</a>
