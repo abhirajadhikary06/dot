@@ -129,7 +129,7 @@ func (a *App) menuState(gtx C) menuState {
 // menuBusy: something is up that must be dealt with first.
 func (a *App) menuBusy() bool {
 	h := &a.homeUI
-	return a.loading != "" || a.tourUI.on || a.exportUI.on && !a.home || a.linkUI.on || a.keysUI.recording != "" ||
+	return a.loading != "" || a.tourUI.on || (a.exportUI.on || a.pngUI.on) && !a.home || a.linkUI.on || a.keysUI.recording != "" ||
 		a.home && (h.confirmDelete != nil || h.tagEdit.path != "")
 }
 

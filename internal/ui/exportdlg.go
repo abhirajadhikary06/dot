@@ -618,3 +618,131 @@ func plural(n int, word string) string {
 	}
 	return word + "s"
 }
+
+// pngExportState is the Export as PNG dialog: choose the scale (1x, 2x, 3x).
+type pngExportState struct {
+	on     bool
+	scales [3]widget.Clickable
+	scale  int // 1, 2, or 3 (0 defaults to 3)
+	cancel widget.Clickable
+	save   widget.Clickable
+}
+
+var pngScales = [3]int{1, 2, 3}
+
+func (a *App) openPNGExport() {
+	if a.pngUI.on || len(a.doc.Pages) == 0 {
+		return
+	}
+	a.cv.FinishText()
+	if a.pngUI.scale == 0 {
+		a.pngUI.scale = 3
+	}
+	a.pngUI.on = true
+	a.showMenu, a.showHelp, a.showStyle = false, false, false
+}
+
+func (a *App) cancelPNGExport() {
+	a.pngUI.on = false
+}
+
+func (a *App) savePNGExport() {
+	s := &a.pngUI
+	s.on = false
+	scale := s.scale
+	if scale == 0 {
+		scale = 3
+	}
+	i := a.cv.Current()
+	if i < 0 || i >= len(a.doc.Pages) {
+		return
+	}
+	var buf bytes.Buffer
+	if err := export.PNG(&buf, a.doc.Pages[i].Cropped(36), float32(scale)); err != nil {
+		a.notify("Export failed: " + err.Error())
+		return
+	}
+	a.exportBytes(fmt.Sprintf("%s page %d.png", a.baseName(), i+1), buf.Bytes(), "Exported page as PNG")
+}
+
+func (a *App) pngExportClicks(gtx C) {
+	s := &a.pngUI
+	for i := range s.scales {
+		if s.scales[i].Clicked(gtx) {
+			s.scale = pngScales[i]
+		}
+	}
+	if s.cancel.Clicked(gtx) {
+		a.cancelPNGExport()
+	}
+	if s.save.Clicked(gtx) {
+		a.savePNGExport()
+	}
+}
+
+func (a *App) pngExportDialog(gtx C) {
+	a.pngExportClicks(gtx)
+	a.pop(gtx, &a.pngUI, popOpen(&a.pngUI.on), popDialog(gtx), a.pngExportBody)
+}
+
+func (a *App) pngExportBody(gtx C) {
+	s := &a.pngUI
+	if s.scale == 0 {
+		s.scale = 3
+	}
+	i := a.cv.Current()
+	var res string
+	if i >= 0 && i < len(a.doc.Pages) {
+		sz, eff := export.PNGSize(a.doc.Pages[i].Cropped(36), float32(s.scale))
+		res = fmt.Sprintf("%d × %d px", sz.X, sz.Y)
+		if eff > 0 && eff < float32(s.scale)-0.05 {
+			res += fmt.Sprintf(" (capped at %.1f×)", eff)
+		}
+	}
+
+	paint.FillShape(gtx.Ops, color.NRGBA{0, 0, 0, 0x70}, clip.Rect{Max: gtx.Constraints.Max}.Op())
+	block(gtx, image.Rectangle{Max: gtx.Constraints.Max}, 0)
+	at(gtx, layout.Center, layout.Inset{}, func(gtx C) D {
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(32), gtx.Dp(360))
+		gtx.Constraints.Min = image.Point{}
+		return card(gtx, func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx C) D {
+					l := material.H6(a.th, "Export as PNG")
+					l.Color = cText
+					return layout.Inset{Bottom: 4}.Layout(gtx, l.Layout)
+				}),
+				layout.Rigid(func(gtx C) D { return a.title(gtx, "SCALE") }),
+				layout.Rigid(func(gtx C) D {
+					var cs []layout.Widget
+					for idx, v := range pngScales {
+						cs = append(cs, func(gtx C) D {
+							return a.chip(gtx, &s.scales[idx], fmt.Sprintf("%d×", v), s.scale == v)
+						})
+					}
+					return flow(gtx, cs...)
+				}),
+				layout.Rigid(func(gtx C) D { return a.title(gtx, "DETAILS") }),
+				layout.Rigid(func(gtx C) D {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx C) D {
+							return a.detailRow(gtx, "Page", fmt.Sprintf("%d of %d", i+1, len(a.doc.Pages)))
+						}),
+						layout.Rigid(func(gtx C) D {
+							return a.detailRow(gtx, "Resolution", res)
+						}),
+					)
+				}),
+				layout.Rigid(func(gtx C) D {
+					return layout.Inset{Top: 14}.Layout(gtx, func(gtx C) D {
+						return layout.Flex{Spacing: layout.SpaceStart}.Layout(gtx,
+							layout.Rigid(func(gtx C) D { return a.chip(gtx, &s.cancel, "Cancel", false) }),
+							layout.Rigid(func(gtx C) D { return a.chip(gtx, &s.save, "Export…", true) }),
+						)
+					})
+				}),
+			)
+		})
+	})
+}
