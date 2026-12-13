@@ -419,8 +419,8 @@ func colorPanel(gtx C, w int, c1 color.NRGBA, content layout.Widget) D {
 const heatFull = 12 * 60 * 60 // seconds: 12 hours or more is the brightest
 
 var (
-	heatDarkStops  = []color.NRGBA{rgb(0x3b2d6e), rgb(0x5b3fc4), rgb(0x8b5cf6), rgb(0xc4b5fd)}
-	heatLightStops = []color.NRGBA{rgb(0xddd6fe), rgb(0xa78bfa), rgb(0x7c3aed), rgb(0x4c1d95)}
+	heatDarkStops  = []color.NRGBA{rgb(0x4a1d6e), rgb(0x7e22ce), rgb(0xa855f7), rgb(0xe9d5ff)}
+	heatLightStops = []color.NRGBA{rgb(0xe9d5ff), rgb(0xc084fc), rgb(0x9333ea), rgb(0x581c87)}
 )
 
 // heatShade interpolates along stops from the first (any writing) to the last (heatFull or more).
