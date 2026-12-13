@@ -26,6 +26,7 @@
 <p align="center">
   <a href="https://dot-docs-brown.vercel.app/"><b>🌐 Website</b></a> &nbsp;·&nbsp;
   <a href="#download"><b>⬇️ Download</b></a> &nbsp;·&nbsp;
+  <a href="https://youtu.be/0vokrjDxpxQ"><b>▶️ Watch the tour</b></a> &nbsp;·&nbsp;
   <a href="#features">✨ Features</a> &nbsp;·&nbsp;
   <a href="#tech-stack">🧰 Tech stack</a> &nbsp;·&nbsp;
   <a href="#how-its-built">🏗️ Architecture</a> &nbsp;·&nbsp;
@@ -34,6 +35,8 @@
 </p>
 
 https://github.com/user-attachments/assets/1e147568-762b-472f-91ed-9ac0648cce43
+
+<p align="center"><b>▶️ <a href="https://youtu.be/0vokrjDxpxQ">Watch the full 2½-minute tour on YouTube</a></b>: pens, diagrams, live rooms and more.</p>
 
 <p align="center">
   <img src="docs/public/images/editor.png" alt="dot!: rainbow handwriting, the main menu and page setup" width="860">
