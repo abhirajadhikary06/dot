@@ -43,6 +43,7 @@ type statsState struct {
 	grid            struct{} // pointer tag for the graph
 	hover           image.Point
 	hovering        bool
+	hoverTip        string
 	data            stats.Data
 	sum             stats.Summary
 	at              time.Time // when data was read
@@ -691,7 +692,7 @@ func (a *App) contributionGrid(gtx C, rg graphRange) D {
 	gridSize := image.Pt(weeks*step-gap, 7*step-gap)
 	// Hover: find the day under the pointer.
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: &s.grid, Kinds: pointer.Move | pointer.Enter | pointer.Leave})
+		ev, ok := gtx.Event(pointer.Filter{Target: &s.grid, Kinds: pointer.Move | pointer.Enter | pointer.Leave | pointer.Press})
 		if !ok {
 			break
 		}
@@ -705,6 +706,10 @@ func (a *App) contributionGrid(gtx C, rg graphRange) D {
 	area.Pop()
 	var tip string
 	var tipAt image.Point
+	hoverCol := cWhite
+	if lightTheme {
+		hoverCol = cText
+	}
 	for w := range weeks {
 		for d := range 7 {
 			t := first.AddDate(0, 0, 7*w+d)
@@ -719,7 +724,7 @@ func (a *App) contributionGrid(gtx C, rg graphRange) D {
 				paint.FillShape(gtx.Ops, cText, clip.Stroke{Path: clip.UniformRRect(r, gtx.Dp(3)).Path(gtx.Ops), Width: 1}.Op())
 			}
 			if s.hovering && s.hover.In(r.Inset(-gap/2)) {
-				paint.FillShape(gtx.Ops, cWhite, clip.Stroke{Path: clip.UniformRRect(r, gtx.Dp(3)).Path(gtx.Ops), Width: 1.5}.Op())
+				paint.FillShape(gtx.Ops, hoverCol, clip.Stroke{Path: clip.UniformRRect(r, gtx.Dp(3)).Path(gtx.Ops), Width: 1.5}.Op())
 				sec := s.data.Days[k]
 				tip = fmtDur(sec) + " · " + t.Format("Mon 2 Jan 2006")
 				switch {
@@ -732,6 +737,7 @@ func (a *App) contributionGrid(gtx C, rg graphRange) D {
 			}
 		}
 	}
+	s.hoverTip = tip
 	if tip != "" {
 		a.tooltip(gtx, tip, tipAt)
 	}
@@ -753,9 +759,12 @@ func (a *App) heatLegend(gtx C, rg graphRange) D {
 	}
 	ch := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
-			msg := "Busiest day: " + fmtDur(best)
-			if best == 0 {
-				msg = "Write something, and your days fill in here."
+			msg := a.statsUI.hoverTip
+			if msg == "" {
+				msg = "Busiest day: " + fmtDur(best)
+				if best == 0 {
+					msg = "Write something, and your days fill in here."
+				}
 			}
 			return a.text(gtx, msg, cMuted, 12)
 		}),
