@@ -8,9 +8,15 @@ on:
     branches:
       - main
       - release/windows-macos-android
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
 
 jobs:
   # ── Windows build smoke test ────────────────────────────────────────────────
