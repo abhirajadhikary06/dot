@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -42,6 +43,10 @@ func releaseFile(t *testing.T, prog []byte) []byte {
 }
 
 func TestDownloadSwapsTheProgram(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		// Keep tests out of the user's real %LocalAppData%\dot\update.
+		t.Setenv("LocalAppData", t.TempDir())
+	}
 	newProg := bytes.Repeat([]byte("new dot "), 300_000) // over the 1 MB sanity check
 	file := releaseFile(t, newProg)
 	sum := sha256.Sum256(file)
@@ -55,6 +60,9 @@ func TestDownloadSwapsTheProgram(t *testing.T) {
 	installed.path, installed.relaunch = exe, false
 	installed.Unlock()
 	t.Cleanup(func() { installed.path = "" })
+	if runtime.GOOS == "windows" {
+		t.Cleanup(func() { os.RemoveAll(stageDir(exe)) })
+	}
 
 	// A damaged download changes nothing.
 	bad := Release{Version: "9.9.9", Assets: []Asset{{Name: assetName(), URL: srv.URL, Digest: "sha256:" + strings.Repeat("0", 64)}}}
@@ -79,6 +87,11 @@ func TestDownloadSwapsTheProgram(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(stageDir(exe), "old-"+exeName)); string(b) != "old dot" {
 		t.Fatal("the old program wasn't kept aside")
 	}
+	if runtime.GOOS == "windows" {
+		if _, err := os.Stat(legacyStageDir(exe)); !os.IsNotExist(err) {
+			t.Fatal(".dot-update should not be created next to dot.exe when LocalAppData shares the volume")
+		}
+	}
 	if v, ok := Staged(); !ok || v != "9.9.9" {
 		t.Fatalf("Staged() = %q, %v", v, ok)
 	}
@@ -90,6 +103,49 @@ func TestDownloadSwapsTheProgram(t *testing.T) {
 	ApplyStaged()
 	if _, err := os.Stat(stageDir(exe)); !os.IsNotExist(err) {
 		t.Fatal("the old program is still there after the next start")
+	}
+}
+
+func TestApplyStagedCleansLegacyAndPartialStage(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, exeName)
+	os.WriteFile(exe, []byte("new dot"), 0o755)
+	if runtime.GOOS == "windows" {
+		t.Setenv("LocalAppData", dir)
+	}
+	installed.Lock()
+	installed.path, installed.relaunch = exe, false
+	installed.Unlock()
+	t.Cleanup(func() { installed.path = "" })
+
+	// Simulate an older version that left .dot-update next to dot.exe
+	// with only old-dot.exe remaining (version already removed).
+	legacy := legacyStageDir(exe)
+	if err := os.MkdirAll(legacy, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacy, "old-"+exeName), []byte("old dot"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	ApplyStaged()
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Fatal("legacy .dot-update was not cleaned up by ApplyStaged")
+	}
+}
+
+func TestStageDirWindowsVolumes(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows volume logic only")
+	}
+	exe := `C:\Users\Test\Desktop\dot.exe`
+	t.Setenv("LocalAppData", `C:\Users\Test\AppData\Local`)
+	if got := stageDir(exe); got != `C:\Users\Test\AppData\Local\dot\update` {
+		t.Fatalf("same-volume stageDir = %q", got)
+	}
+	t.Setenv("LocalAppData", `Z:\AppData\Local`)
+	if got := stageDir(exe); got != legacyStageDir(exe) {
+		t.Fatalf("cross-volume stageDir = %q, want %q", got, legacyStageDir(exe))
 	}
 }
 

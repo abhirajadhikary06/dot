@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -22,13 +23,19 @@ import (
 //
 //  1. Download downloads the release's file for this system and processor
 //     and checks it against GitHub's SHA-256 (on Linux, dot is taken out of
-//     the .tar.gz) into a hidden folder beside the program, ".dot-update".
+//     the .tar.gz) into a staging folder. On Windows, when the user cache
+//     folder (%LocalAppData%) is on the same drive as dot.exe, staging
+//     happens in %LocalAppData%\dot\update so no folder appears next to
+//     dot.exe (e.g. on the Desktop); otherwise it uses a hidden
+//     ".dot-update" folder beside the program.
 //  2. It's swapped in at once: both systems let a running program's file
-//     be renamed, so the old one moves into that folder and the new one
-//     takes its name. This run carries on as the old version; the next
+//     be renamed, so the old one moves into the staging folder and the new
+//     one takes its name. This run carries on as the old version; the next
 //     start is the new one. "Restart to update" closes the windows (they
 //     save as usual) and starts it.
-//  3. The next start deletes the folder, and the old program with it.
+//  3. The next start deletes the staging folder, and the old program with
+//     it (retrying briefly on Windows while the previous process finishes
+//     exiting).
 //
 // The app downloads the file itself, so Windows doesn't mark it as coming
 // from the internet and SmartScreen doesn't stop it. It's only done when
@@ -38,6 +45,10 @@ import (
 const stageName = ".dot-update"
 
 var exeName = map[bool]string{true: "dot.exe", false: "dot"}[runtime.GOOS == "windows"]
+
+// downloadGen increments on each Download so a background cleanup from an
+// earlier ApplyStaged never deletes a newly staged update.
+var downloadGen atomic.Uint64
 
 // installed is the program's path, found before any swap (afterwards the
 // running program's own path is the old copy's).
@@ -74,7 +85,32 @@ func program() (string, error) {
 	return exe, nil
 }
 
-func stageDir(exe string) string { return filepath.Join(filepath.Dir(exe), stageName) }
+func legacyStageDir(exe string) string { return filepath.Join(filepath.Dir(exe), stageName) }
+
+// stageDir returns where updates are staged. On Windows, prefer the user
+// cache directory when it is on the same drive as exe so no ".dot-update"
+// folder is created next to dot.exe (e.g. on the Desktop).
+func stageDir(exe string) string {
+	if runtime.GOOS == "windows" {
+		if cache, err := os.UserCacheDir(); err == nil && cache != "" {
+			if v := filepath.VolumeName(exe); v != "" && strings.EqualFold(v, filepath.VolumeName(cache)) {
+				return filepath.Join(cache, "dot", "update")
+			}
+		}
+	}
+	return legacyStageDir(exe)
+}
+
+func prepareStageDir(dir, legacy string) error {
+	_ = os.RemoveAll(dir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	if dir == legacy {
+		hideDir(dir)
+	}
+	return nil
+}
 
 // CanInstall reports whether updates can be installed in place.
 func CanInstall() bool {
@@ -109,9 +145,10 @@ func Download(ctx context.Context, rel Release, progress func(done, total int64)
 	if a.URL == "" {
 		return errors.New("no download for this computer in " + rel.Version)
 	}
+	downloadGen.Add(1)
 	stage := stageDir(exe)
-	os.RemoveAll(stage)
-	if err := os.MkdirAll(stage, 0o755); err != nil {
+	legacy := legacyStageDir(exe)
+	if err := prepareStageDir(stage, legacy); err != nil {
 		return err
 	}
 	dl := filepath.Join(stage, "download")
@@ -138,8 +175,20 @@ func Download(ctx context.Context, rel Release, progress func(done, total int64)
 	}
 	old := filepath.Join(stage, "old-"+exeName)
 	if err := os.Rename(exe, old); err != nil {
-		os.RemoveAll(stage)
-		return err
+		// If the cache dir could not take a same-volume rename (e.g. a
+		// junction to another drive), fall back to a hidden folder beside exe.
+		if stage != legacy && prepareStageDir(legacy, legacy) == nil {
+			fallbackFresh := filepath.Join(legacy, "new-"+exeName)
+			if os.Rename(fresh, fallbackFresh) == nil {
+				os.RemoveAll(stage)
+				stage, fresh, old = legacy, fallbackFresh, filepath.Join(legacy, "old-"+exeName)
+				err = os.Rename(exe, old)
+			}
+		}
+		if err != nil {
+			os.RemoveAll(stage)
+			return err
+		}
 	}
 	if err := os.Rename(fresh, exe); err != nil {
 		os.Rename(old, exe)
@@ -189,11 +238,16 @@ func Staged() (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	v, err := os.ReadFile(filepath.Join(stageDir(exe), "version"))
-	if err != nil {
-		return "", false
+	dirs := []string{stageDir(exe)}
+	if legacy := legacyStageDir(exe); legacy != dirs[0] {
+		dirs = append(dirs, legacy)
 	}
-	return strings.TrimSpace(string(v)), true
+	for _, dir := range dirs {
+		if v, err := os.ReadFile(filepath.Join(dir, "version")); err == nil {
+			return strings.TrimSpace(string(v)), true
+		}
+	}
+	return "", false
 }
 
 // RestartWhenQuit has Relaunch start the new version once dot! has quit,
@@ -225,20 +279,67 @@ func Relaunch() {
 }
 
 // ApplyStaged is for the start of the app: the new version is already in
-// place, so this only deletes what the last update left (the old program).
+// place, so this only deletes what the last update left (the old program,
+// including any legacy .dot-update folder left next to dot.exe).
 // An unfinished download more than a day old goes too.
 func ApplyStaged() bool {
 	exe, err := program()
 	if err != nil {
 		return false
 	}
-	stage := stageDir(exe)
-	fi, err := os.Stat(stage)
+	dirs := []string{stageDir(exe)}
+	if legacy := legacyStageDir(exe); legacy != dirs[0] {
+		dirs = append(dirs, legacy)
+	}
+	gen := downloadGen.Load()
+	for _, dir := range dirs {
+		if !shouldCleanStage(dir) {
+			continue
+		}
+		if removeStageWithRetry(dir, 20, 25*time.Millisecond) {
+			continue
+		}
+		// If the exiting old process still holds a lock on old-dot.exe,
+		// finish deleting it in the background once that handle closes.
+		d := dir
+		go func() {
+			for range 50 {
+				if downloadGen.Load() != gen {
+					return
+				}
+				if removeStageWithRetry(d, 1, 0) {
+					return
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+		}()
+	}
+	return false
+}
+
+func shouldCleanStage(dir string) bool {
+	fi, err := os.Stat(dir)
 	if err != nil {
 		return false
 	}
-	if _, err := os.Stat(filepath.Join(stage, "version")); err == nil || time.Since(fi.ModTime()) > 24*time.Hour {
-		os.RemoveAll(stage)
+	if _, err := os.Stat(filepath.Join(dir, "version")); err == nil {
+		return true
+	}
+	if _, err := os.Stat(filepath.Join(dir, "old-"+exeName)); err == nil {
+		return true
+	}
+	return time.Since(fi.ModTime()) > 24*time.Hour
+}
+
+func removeStageWithRetry(dir string, attempts int, delay time.Duration) bool {
+	for i := range attempts {
+		_ = os.RemoveAll(dir)
+		if _, err := os.Stat(dir); os.IsNotExist(err) {
+			return true
+		}
+		if i+1 < attempts && delay > 0 {
+			time.Sleep(delay)
+		}
 	}
 	return false
 }
