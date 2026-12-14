@@ -296,3 +296,71 @@ func TestHomeShortcutsButtonOpensSheet(t *testing.T) {
 		t.Fatal("clicking Keyboard shortcuts on Home didn't open the sheet")
 	}
 }
+
+func TestThicknessPopupOnBrackets(t *testing.T) {
+	k := newKeyApp(t, document.New())
+	k.cv.SetTool(canvas.Pen)
+	k.cv.PenWidth = 2.0
+
+	k.press(0, "]")
+	if k.cv.PenWidth <= 2.0 {
+		t.Fatalf("] did not thicken pen: got %v", k.cv.PenWidth)
+	}
+	if k.widthNotice.until.IsZero() {
+		t.Fatal("] did not open the thickness popup")
+	}
+	if k.toast != "" {
+		t.Fatalf("] should not use toast, got %q", k.toast)
+	}
+	firstFrom := k.widthNotice.from
+	firstUntil := k.widthNotice.until
+
+	// Pressing again while visible updates the width and extends the hold
+	// without restarting the slide-in animation.
+	time.Sleep(5 * time.Millisecond)
+	k.press(0, "[")
+	if k.widthNotice.from != firstFrom {
+		t.Fatalf("repeat press restarted slide-in: from %v -> %v", firstFrom, k.widthNotice.from)
+	}
+	if !k.widthNotice.until.After(firstUntil) {
+		t.Fatalf("repeat press did not extend hold: %v -> %v", firstUntil, k.widthNotice.until)
+	}
+
+	// Render the popup across tools and verify it clears after expiry.
+	for _, tool := range []canvas.Tool{canvas.Pen, canvas.Highlighter, canvas.Eraser, canvas.Shape} {
+		k.cv.SetTool(tool)
+		label, val, _, frac := k.widthSummary()
+		if label == "" || val == "" || frac < 0 || frac > 1 {
+			t.Fatalf("tool %v: bad summary (%q, %q, %v)", tool, label, val, frac)
+		}
+		var ops op.Ops
+		gtx := layout.Context{Ops: &ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Now: k.widthNotice.from.Add(noticeIn),
+			Constraints: layout.Exact(image.Pt(1200, 800)), Source: k.r.Source()}
+		k.notices(gtx)
+	}
+
+	// After the popup fades out, notices clears it and stops asking for frames.
+	var ops op.Ops
+	after := k.widthNotice.until.Add(noticeOut + time.Millisecond)
+	gtx := layout.Context{Ops: &ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Now: after,
+		Constraints: layout.Exact(image.Pt(1200, 800)), Source: k.r.Source()}
+	k.notices(gtx)
+	if !k.widthNotice.until.IsZero() {
+		t.Fatal("thickness popup did not clear after expiry")
+	}
+
+	// While typing in a text field, [ and ] must stay text (not trigger the popup).
+	var layoutOps op.Ops
+	lgtx := layout.Context{Ops: &layoutOps, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Now: time.Now(),
+		Constraints: layout.Exact(image.Pt(1200, 800)), Source: k.r.Source()}
+	k.cv.Layout(lgtx)
+	k.runAction(lgtx, actTable)
+	if !k.typing(lgtx) {
+		t.Fatal("expected typing=true while editing text")
+	}
+	beforeW := k.cv.PenWidth
+	k.press(0, "]")
+	if k.cv.PenWidth != beforeW || !k.widthNotice.until.IsZero() {
+		t.Fatalf("] fired while typing: width %v->%v notice=%v", beforeW, k.cv.PenWidth, k.widthNotice.until)
+	}
+}

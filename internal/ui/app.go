@@ -379,6 +379,7 @@ type App struct {
 	results      chan func()
 	toast        string
 	toastUntil   time.Time
+	widthNotice  widthNotice
 	lastAutosave time.Time
 	saving       bool          // a background save is running
 	saveMu       sync.Mutex    // serialises notebook writes
@@ -2053,9 +2054,9 @@ func (a *App) runAction(gtx C, act action) {
 			a.openShortcuts()
 		}
 	case actThinner:
-		a.scaleWidth(1 / 1.25)
+		a.scaleWidth(gtx.Now, 1/1.25)
 	case actThicker:
-		a.scaleWidth(1.25)
+		a.scaleWidth(gtx.Now, 1.25)
 	case actArrow:
 		a.pickArrow()
 	case actAnnotate:
@@ -2092,7 +2093,7 @@ func (a *App) runAction(gtx C, act action) {
 	}
 }
 
-func (a *App) scaleWidth(f float32) {
+func (a *App) scaleWidth(now time.Time, f float32) {
 	cv := a.cv
 	switch cv.Tool {
 	case canvas.Highlighter:
@@ -2102,6 +2103,7 @@ func (a *App) scaleWidth(f float32) {
 	default:
 		cv.PenWidth = clamp(cv.PenWidth*f, 0.2, 12)
 	}
+	a.showWidthNotice(now)
 }
 
 func clamp(v, lo, hi float32) float32 { return max(lo, min(hi, v)) }
