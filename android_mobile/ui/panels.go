@@ -954,17 +954,82 @@ func (a *App) zoomButtons(gtx C) D {
 	return func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.zoomOut, gZoomOut, false, "Zoom out  "+kb(kSC, "-").label()) }),
-			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Left: 2, Right: 2}.Layout(gtx, func(gtx C) D {
-					return a.text(gtx, fmt.Sprintf("%d%%", int(a.cv.Zoom*100+0.5)), cText, 13)
-				})
-			}),
+			layout.Rigid(a.zoomPercentBtn),
 			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.zoomIn, gZoomIn, false, "Zoom in  "+kb(kSC, "+").label()) }),
 			layout.Rigid(func(gtx C) D {
 				return a.iconBtn(gtx, &a.fit, gFit, false, tip("Fit width", actFitWidth)+" · "+kb(kSC, "0").label())
 			}),
 		)
 	}(gtx)
+}
+
+func (a *App) zoomPercentBtn(gtx C) D {
+	d := a.zoomMenuBtn.Layout(gtx, func(gtx C) D {
+		m := recordWidget(gtx, func(gtx C) D {
+			return layout.Inset{Top: 4, Bottom: 4, Left: 6, Right: 6}.Layout(gtx, func(gtx C) D {
+				return a.text(gtx, fmt.Sprintf("%d%%", int(a.cv.Zoom*100+0.5)), cText, 13)
+			})
+		})
+		if a.zoomMenuBtn.Hovered() || a.zoomMenuOpen {
+			paint.FillShape(gtx.Ops, cSurface2, clip.UniformRRect(image.Rectangle{Max: m.dims.Size}, gtx.Dp(6)).Op(gtx.Ops))
+		}
+		m.call.Add(gtx.Ops)
+		return m.dims
+	})
+	if a.zoomMenuBtn.Hovered() && !a.zoomMenuOpen {
+		a.tooltip(gtx, "Zoom options", image.Pt(d.Size.X/2, d.Size.Y+gtx.Dp(6)))
+	}
+	if !a.zoomMenuOpen {
+		return d
+	}
+	macro := op.Record(gtx.Ops)
+	big := image.Rect(-gtx.Dp(4000), -gtx.Dp(4000), gtx.Dp(4000), gtx.Dp(4000))
+	area := clip.Rect(big).Push(gtx.Ops)
+	a.zoomMenuAway.Layout(gtx, func(gtx C) D { return D{Size: big.Max} })
+	area.Pop()
+
+	hasSel := a.cv.HasSelection()
+	lg := gtx
+	lg.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(200), gtx.Dp(240))}
+	list := recordWidget(lg, func(gtx C) D {
+		return layout.UniformInset(4).Layout(gtx, func(gtx C) D {
+			row := func(c *widget.Clickable, label string, enabled bool) layout.FlexChild {
+				return layout.Rigid(func(gtx C) D {
+					return c.Layout(gtx, func(gtx C) D {
+						gtx.Constraints.Min.X = gtx.Dp(156)
+						m := recordWidget(gtx, func(gtx C) D {
+							return layout.Inset{Top: 7, Bottom: 7, Left: 12, Right: 12}.Layout(gtx, func(gtx C) D {
+								col := cText
+								if !enabled {
+									col = cMuted
+								}
+								return a.text(gtx, label, col, 13)
+							})
+						})
+						if enabled && c.Hovered() {
+							paint.FillShape(gtx.Ops, cSurface2, clip.UniformRRect(image.Rectangle{Max: m.dims.Size}, gtx.Dp(6)).Op(gtx.Ops))
+						}
+						m.call.Add(gtx.Ops)
+						return m.dims
+					})
+				})
+			}
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				row(&a.zoomSelBtn, "Zoom to selection", hasSel),
+				row(&a.zoomFitBtn, "Zoom to fit", true),
+				row(&a.zoomResetBtn, "Reset Zoom", true),
+			)
+		})
+	})
+	t := offset(gtx, (d.Size.X-list.dims.Size.X)/2, -list.dims.Size.Y-gtx.Dp(8))
+	r := image.Rectangle{Max: list.dims.Size}
+	paint.FillShape(gtx.Ops, cShadow, clip.UniformRRect(r.Add(image.Pt(0, gtx.Dp(3))), gtx.Dp(10)).Op(gtx.Ops))
+	paint.FillShape(gtx.Ops, cSurface, clip.UniformRRect(r, gtx.Dp(10)).Op(gtx.Ops))
+	paint.FillShape(gtx.Ops, cBorder, clip.Stroke{Path: clip.UniformRRect(r, gtx.Dp(10)).Path(gtx.Ops), Width: 1}.Op())
+	list.call.Add(gtx.Ops)
+	t.Pop()
+	op.Defer(gtx.Ops, macro.Stop())
+	return d
 }
 
 // ---- pages panel ----

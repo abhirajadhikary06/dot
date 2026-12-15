@@ -483,6 +483,26 @@ func (a *App) handleClicks(gtx C) {
 	if a.fit.Clicked(gtx) {
 		cv.FitWidth()
 	}
+	if a.zoomMenuBtn.Clicked(gtx) {
+		a.zoomMenuOpen = !a.zoomMenuOpen
+	}
+	if a.zoomMenuAway.Clicked(gtx) {
+		a.zoomMenuOpen = false
+	}
+	if a.zoomSelBtn.Clicked(gtx) {
+		a.zoomMenuOpen = false
+		if !cv.ZoomToSelection() {
+			a.notify("Select something first")
+		}
+	}
+	if a.zoomFitBtn.Clicked(gtx) {
+		a.zoomMenuOpen = false
+		cv.ZoomToFit()
+	}
+	if a.zoomResetBtn.Clicked(gtx) {
+		a.zoomMenuOpen = false
+		cv.ResetZoom()
+	}
 	if a.pagePrev.Clicked(gtx) {
 		cv.ScrollToPage(cv.Current() - 1)
 	}

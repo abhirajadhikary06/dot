@@ -508,6 +508,8 @@ type App struct {
 	selColors                                                        [8]widget.Clickable
 	selectAll                                                        widget.Clickable
 	zoomIn, zoomOut, fit                                             widget.Clickable
+	zoomMenuBtn, zoomSelBtn, zoomFitBtn, zoomResetBtn, zoomMenuAway  widget.Clickable
+	zoomMenuOpen                                                     bool
 	pagePrev, pageNext, addPage                                      widget.Clickable
 	pageUp, pageDown, pageDup, pageDel                               widget.Clickable
 	paperStyles                                                      [5]widget.Clickable
