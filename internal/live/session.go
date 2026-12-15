@@ -224,7 +224,7 @@ func JoinCode(ctx context.Context, me Person, code string, sig signaler, ice []w
 	if rg, ok := sig.(interface{ register(*Session) }); ok {
 		rg.register(s)
 	}
-	s.dial(r.Host, 3, 15*time.Second, "couldn't connect to "+r.Host.First()+". Their network, or yours, may block it")
+	s.dial(r.Host, 3, 20*time.Second, "couldn't connect to "+r.Host.First()+". Their network, or yours, may block it")
 	return s, nil
 }
 
@@ -324,12 +324,17 @@ func (s *Session) dial(host Person, tries int, wait time.Duration, fail string) 
 			l, err := s.offerTo(host)
 			if err == nil {
 				deadline := time.Now().Add(wait)
+				extended := false
 				for time.Now().Before(deadline) {
 					s.mu.Lock()
 					st, same := s.state, s.host.ID == host.ID
 					s.mu.Unlock()
 					if st == Live || st == Ended || !same {
 						return // in (or over, or another host now)
+					}
+					if !extended && l.opened.Load() {
+						extended = true
+						deadline = time.Now().Add(45 * time.Second) // DataChannel open; wait for snapshot
 					}
 					time.Sleep(150 * time.Millisecond)
 				}

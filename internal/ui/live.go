@@ -189,7 +189,9 @@ func (a *App) liveFrame(gtx C) {
 			s.tr.Assets.Share(a.doc)
 			go func() { // a notebook with PDFs takes a moment to pack
 				var buf bytes.Buffer
-				document.SaveDott(&buf, snap, nil)
+				if err := document.SaveDott(&buf, snap, nil); err != nil {
+					return
+				}
 				sess.Admit(ids, live.Msg{T: "snapshot", Data: buf.Bytes(), Hashes: hashes, Title: title})
 			}()
 		}
@@ -474,7 +476,7 @@ func (a *App) joinRoom(code string) {
 				return
 			}
 			sess.SetWake(a.redraw)
-			s.s, s.doc, s.dialog = sess, nil, false // the notebook comes when connected
+			s.s, s.doc, s.dialog, s.on = sess, nil, false, true // the notebook comes when connected
 			s.code.SetText("")
 			a.notify("Connecting to " + sess.Host().First() + "…")
 		}
