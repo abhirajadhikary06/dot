@@ -49,6 +49,7 @@ func (s *Server) Routes() *gin.Engine {
 
 	r.POST("/auth/google", s.signIn)
 	r.GET("/avatars/:id", s.avatar)
+	r.GET("/r/:code", s.liveRedirect)
 
 	a := r.Group("/", s.auth)
 	a.POST("/auth/signout", s.signOut)

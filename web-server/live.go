@@ -386,3 +386,43 @@ func (s *Server) liveRoutes(a *gin.RouterGroup) {
 	a.DELETE("/live/room/:room", s.liveEnd)
 	a.GET("/live/ice", s.liveICE)
 }
+
+// liveRedirect: GET /r/:code opens dot! directly via dot://r/:code and
+// shows the room code as a fallback if the app isn't registered.
+func (s *Server) liveRedirect(c *gin.Context) {
+	code := cleanCode(c.Param("code"))
+	if code == "" {
+		c.String(http.StatusNotFound, "Invalid room code")
+		return
+	}
+	deep := "dot://r/" + code
+	c.Header("Content-Type", "text/html; charset=utf-8")
+	c.String(http.StatusOK, `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Join dot! room `+code+`</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#141519;color:#ececf1;font:15px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;padding:24px}
+  .card{max-width:380px;width:100%;background:#1c1d23;border:1px solid #2a2b33;border-radius:16px;padding:24px;text-align:center}
+  .code{font:700 24px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;margin:12px 0 18px;padding:12px;background:#141519;border-radius:10px;border:1px solid #2a2b33}
+  .btn{display:inline-block;padding:10px 18px;border-radius:10px;background:#7c3aed;color:#fff;text-decoration:none;font-weight:600;border:0;cursor:pointer;font-size:14px}
+  .btn.sec{background:#2e2f38;margin-left:8px}
+  .muted{color:#9a9ba8;font-size:13px;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div>Opening <strong>dot!</strong> room…</div>
+  <div class="code" id="code">`+code+`</div>
+  <div>
+    <a class="btn" href="`+deep+`">Open in dot!</a>
+    <button class="btn sec" onclick="navigator.clipboard?.writeText('`+code+`').then(()=>this.textContent='Copied!')">Copy code</button>
+  </div>
+  <div class="muted">Or open dot!, click <strong>Join room</strong> on Home, and enter this code.</div>
+</div>
+<script>window.location.href = "`+deep+`";</script>
+</body>
+</html>`)
+}

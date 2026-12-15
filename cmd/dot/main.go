@@ -50,6 +50,7 @@ func main() {
 	if update.ApplyStaged() {
 		os.Exit(0)
 	}
+	registerURLScheme()
 	// --profile=<name>: another copy of dot with its own sign-in.
 	name, args := profile.ParseArgs(os.Args[1:])
 	profile.Set(name)
