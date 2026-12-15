@@ -434,6 +434,65 @@ func (c *Canvas) fitZoom() float32 {
 // FitWidth smoothly zooms so the widest page fills the view width.
 func (c *Canvas) FitWidth() { c.animateZoom(c.fitZoom(), c.center()) }
 
+// ResetZoom smoothly zooms back to 100%.
+func (c *Canvas) ResetZoom() { c.animateZoom(1, c.center()) }
+
+func (c *Canvas) animateZoomTo(z float32, p *document.Page, pt f32.Point) {
+	c.CentreOn(p, pt)
+	c.animateZoom(z, c.center())
+}
+
+// ZoomToFit smoothly zooms and centres the current page (or its content on an
+// unlimited canvas) so it fits inside the view.
+func (c *Canvas) ZoomToFit() {
+	if len(c.Doc.Pages) == 0 || c.scale == 0 || c.view.X <= 0 || c.view.Y <= 0 {
+		return
+	}
+	p := c.Doc.Pages[c.Current()]
+	pxPerDp := c.scale / c.Zoom
+	margin := marginDp * pxPerDp
+	availW := max(1, float32(c.view.X)-2*margin)
+	availH := max(1, float32(c.view.Y)-2*margin)
+	var w, h float32
+	var center f32.Point
+	if p.Infinite {
+		if b, ok := p.ContentBounds(); ok {
+			w, h = max(1, b.Max.X-b.Min.X), max(1, b.Max.Y-b.Min.Y)
+			center = f32.Pt((b.Min.X+b.Max.X)/2, (b.Min.Y+b.Max.Y)/2)
+		} else {
+			c.FitWidth()
+			return
+		}
+	} else {
+		w, h = max(1, p.Width), max(1, p.Height)
+		center = f32.Pt(p.Width/2, p.Height/2)
+	}
+	z := min(availW/(w*pxPerDp), availH/(h*pxPerDp))
+	c.animateZoomTo(max(minZoom, min(3, z)), p, center)
+}
+
+// ZoomToSelection smoothly zooms and centres the current selection in the view.
+func (c *Canvas) ZoomToSelection() bool {
+	if c.sel == nil || c.pageIndex(c.sel.page) < 0 || c.scale == 0 || c.view.X <= 0 || c.view.Y <= 0 {
+		return false
+	}
+	b := c.sel.bounds
+	if c.sel.move != (f32.Point{}) {
+		b.Min = b.Min.Add(c.sel.move)
+		b.Max = b.Max.Add(c.sel.move)
+	}
+	pxPerDp := c.scale / c.Zoom
+	margin := 2 * marginDp * pxPerDp
+	availW := max(1, float32(c.view.X)-2*margin)
+	availH := max(1, float32(c.view.Y)-2*margin)
+	w := max(1, b.Max.X-b.Min.X)
+	h := max(1, b.Max.Y-b.Min.Y)
+	z := min(availW/(w*pxPerDp), availH/(h*pxPerDp))
+	center := f32.Pt((b.Min.X+b.Max.X)/2, (b.Min.Y+b.Max.Y)/2)
+	c.animateZoomTo(max(minZoom, min(maxZoom, z)), c.sel.page, center)
+	return true
+}
+
 // animate advances zoom/scroll animations with frame-rate independent
 // easing (~70 ms time constant), so they feel the same at 60 or 120 Hz.
 func (c *Canvas) animate(gtx layout.Context) {
