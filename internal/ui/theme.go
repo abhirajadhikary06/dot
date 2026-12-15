@@ -199,6 +199,8 @@ var (
 	gReturn    = iconGlyph(icons.HardwareKeyboardReturn)
 	gMinus     = iconGlyph(icons.ContentRemove)
 	gBack      = iconGlyph(icons.ActionFlipToBack)
+	gBullets   = iconGlyph(icons.EditorFormatListBulleted)
+	gTasks     = iconGlyph(icons.ToggleCheckBox)
 )
 
 // iconBtn is a square, rounded icon button with an optional tooltip.
@@ -209,7 +211,94 @@ func (a *App) iconBtn(gtx C, c *widget.Clickable, g glyph, active bool, tip stri
 // iconBtnOn is iconBtn; with marked, the accent behind it when chosen is
 // drawn by its row (a marker that slides from one to the next).
 func (a *App) iconBtnOn(gtx C, c *widget.Clickable, g glyph, active bool, tip string, marked bool) D {
-	sz := gtx.Dp(36)
+	return a.iconBtnShape(gtx, c, g, active, tip, marked, 36, false)
+}
+
+// plainDock is the normal tool bar (Settings: Liquid tool bar off): the
+// original rounded squares, spaced as before, always open. Otherwise the
+// liquid one: compact circles that melt into one while you write.
+var plainDock bool
+
+// dockSize is the tool bar's buttons: compact circles (a little bigger
+// on a tablet, for a fingertip), or the normal bar's squares.
+func dockSize() unit.Dp {
+	switch {
+	case plainDock && touchUI:
+		return 36
+	case plainDock:
+		return 32
+	case touchUI:
+		return 36
+	}
+	return 33
+}
+
+// dockPad is the padding round the tool bar's buttons, dockGap the space
+// either side of each, and dockSepW a separator's width (a line with a
+// gap either side).
+func dockPad() (x, y unit.Dp) {
+	if plainDock {
+		return 6, 4
+	}
+	return 4, 3
+}
+
+func dockGap() unit.Dp {
+	if plainDock {
+		return 2
+	}
+	return 1
+}
+
+func dockSepW() unit.Dp {
+	if plainDock {
+		return 9
+	}
+	return 5
+}
+
+// dockShape is a tool bar button's shape in r: a circle, or the normal
+// bar's rounded square.
+func dockShape(gtx C, r image.Rectangle) clip.Op {
+	if plainDock {
+		return clip.UniformRRect(r, gtx.Dp(9)).Op(gtx.Ops)
+	}
+	return clip.Ellipse(r).Op(gtx.Ops)
+}
+
+// dockPill is the tool bar's capsule.
+func dockPill(gtx C, w layout.Widget) D {
+	gtx.Constraints.Min = image.Point{}
+	px, py := dockPad()
+	m := op.Record(gtx.Ops)
+	dims := layout.Inset{Top: py, Bottom: py, Left: px, Right: px}.Layout(gtx, w)
+	call := m.Stop()
+	surface(gtx, image.Rectangle{Max: dims.Size}, min(dims.Size.Y/2, gtx.Dp(24)))
+	call.Add(gtx.Ops)
+	return dims
+}
+
+// dockBtn is a tool bar button.
+func (a *App) dockBtn(gtx C, c *widget.Clickable, g glyph, active bool, tip string, marked bool) D {
+	return a.iconBtnShape(gtx, c, g, active, tip, marked, dockSize(), !plainDock)
+}
+
+// dockSep is the tool bar's separator.
+func dockSep(gtx C) D {
+	if plainDock {
+		return vsep(gtx)
+	}
+	return layout.Inset{Left: 2, Right: 2}.Layout(gtx, func(gtx C) D {
+		sz := image.Pt(gtx.Dp(1), gtx.Dp(dockSize()-12))
+		paint.FillShape(gtx.Ops, cBorder, clip.Rect{Max: sz}.Op())
+		return D{Size: sz}
+	})
+}
+
+// iconBtnShape is an icon button size dp across: a rounded square, or a
+// circle (round).
+func (a *App) iconBtnShape(gtx C, c *widget.Clickable, g glyph, active bool, tip string, marked bool, size unit.Dp, round bool) D {
+	sz := gtx.Dp(size)
 	return c.Layout(gtx, func(gtx C) D {
 		rect := image.Rectangle{Max: image.Pt(sz, sz)}
 		hover, press, on := a.motion(gtx, c, active)
@@ -220,10 +309,17 @@ func (a *App) iconBtnOn(gtx C, c *widget.Clickable, g glyph, active bool, tip st
 		}
 		if hover > 0 || fill > 0 {
 			bg := blend(faded(cSurface2, hover), cAccent, fill)
-			paint.FillShape(gtx.Ops, bg, clip.UniformRRect(rect, gtx.Dp(9)).Op(gtx.Ops))
+			shape := clip.UniformRRect(rect, gtx.Dp(9)).Op(gtx.Ops)
+			if round {
+				shape = clip.Ellipse(rect).Op(gtx.Ops)
+			}
+			paint.FillShape(gtx.Ops, bg, shape)
 		}
 		col := blend(cText, cWhite, on)
-		isz := gtx.Dp(20)
+		isz := sz * 5 / 9 // 20 dp in a 36 dp button
+		if round {
+			isz = sz * 8 / 13 // 20 dp in a 33 dp circle: a touch bigger, to stay clear
+		}
 		off := (sz - isz) / 2
 		t := op.Offset(image.Pt(off, off)).Push(gtx.Ops)
 		g(gtx, isz, col)
@@ -237,6 +333,11 @@ func (a *App) iconBtnOn(gtx C, c *widget.Clickable, g glyph, active bool, tip st
 
 // tooltip draws a label centred under anchor, above everything else.
 func (a *App) tooltip(gtx C, text string, anchor image.Point) {
+	a.tooltipClamped(gtx, text, anchor, math.MinInt, math.MaxInt)
+}
+
+// tooltipClamped draws a tooltip centred under anchor, clamped horizontally to [minX, maxX].
+func (a *App) tooltipClamped(gtx C, text string, anchor image.Point, minX, maxX int) {
 	m := op.Record(gtx.Ops)
 	l := material.Body2(a.th, text)
 	l.Color = darkPalette.text // tooltips stay dark in both themes
@@ -246,6 +347,9 @@ func (a *App) tooltip(gtx C, text string, anchor image.Point) {
 	dims := layout.UniformInset(6).Layout(gtx, l.Layout)
 	call := mm.Stop()
 	x := anchor.X - dims.Size.X/2
+	if maxX > minX {
+		x = max(minX, min(x, maxX-dims.Size.X))
+	}
 	t := op.Offset(image.Pt(x, anchor.Y)).Push(gtx.Ops)
 	paint.FillShape(gtx.Ops, color.NRGBA{0x0c, 0x0c, 0x10, 0xf0}, clip.UniformRRect(image.Rectangle{Max: dims.Size}, gtx.Dp(6)).Op(gtx.Ops))
 	call.Add(gtx.Ops)

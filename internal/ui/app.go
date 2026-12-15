@@ -379,9 +379,12 @@ type App struct {
 	results      chan func()
 	toast        string
 	toastUntil   time.Time
+	widthNotice  widthNotice
 	lastAutosave time.Time
-	saving       bool   // a background save is running
-	loading      string // name of a notebook being opened in the background
+	saving       bool          // a background save is running
+	saveMu       sync.Mutex    // serialises notebook writes
+	saveSeq      atomic.Uint64 // newest save sequence; stale saves skip writing
+	loading      string        // name of a notebook being opened in the background
 	lastFrame    atomic.Int64
 	onHome       atomic.Bool                // Home is showing (for the folder watch)
 	watch        atomic.Pointer[watchState] // what the folder watch looks at
@@ -418,6 +421,7 @@ type App struct {
 	recapCheck                                          time.Time // when due recaps were last looked for
 	popAt                                               time.Time // when the first of pops came in
 	exportUI                                            exportState
+	pngUI                                               pngExportState
 	homeLogo                                            widget.Clickable
 	pointerAt                                           image.Point          // last pointer position in the window
 	hoverSeen                                           map[string]time.Time // corner -> last time the pointer was near
@@ -450,6 +454,10 @@ type App struct {
 	dropper, selLock, unlockAll, unlockOne widget.Clickable
 	zoomBtn                                widget.Clickable
 	linkUI                                 linkState
+	graphUI                                graphState   // Insert › Graph (graphdlg.go)
+	instBar                                instBarState // the ruler · set square · protractor button (instbar.go)
+	barUI                                  barState     // Customise tool bar (custombar.go)
+	morph                                  dockMorph    // the tool bar melting into a circle while you write (dockmorph.go)
 	findUI                                 findState
 	liveUI                                 liveState    // working on the notebook with others
 	liveCopy                               bool         // the notebook is someone else's, from a session: not saved by itself
@@ -498,6 +506,8 @@ type App struct {
 	selCrop, cropDone, cropCancel                                    widget.Clickable
 	panelFont, fmtFont                                               fontDrop
 	boldBtn, italicBtn, fmtBold, fmtItalic, fmtSmaller, fmtBigger    widget.Clickable
+	fmtList, fmtTask                                                 widget.Clickable // the text's lists
+	tblAddRow, tblAddCol, tblDelRow, tblDelCol, tblHeader            widget.Clickable // a selected table's bar
 	fmtColors                                                        [6]widget.Clickable
 	recent                                                           [8]widget.Clickable
 	colors                                                           [16]widget.Clickable
@@ -518,6 +528,8 @@ type App struct {
 	selColors                                                        [8]widget.Clickable
 	selectAll                                                        widget.Clickable
 	zoomIn, zoomOut, fit                                             widget.Clickable
+	zoomMenuBtn, zoomSelBtn, zoomFitBtn, zoomResetBtn, zoomMenuAway  widget.Clickable
+	zoomMenuOpen                                                     bool
 	pagePrev, pageNext, addPage                                      widget.Clickable
 	pageUp, pageDown, pageDup, pageDel                               widget.Clickable
 	paperStyles                                                      [5]widget.Clickable
@@ -749,6 +761,7 @@ func (a *App) notify(msg string) {
 }
 
 func (a *App) setDocument(d *document.Document, path string) {
+	a.graphUI.on = false
 	a.resetExport()
 	a.dropFind()
 	a.doc, a.path = d, path
@@ -825,11 +838,12 @@ func (a *App) saveBehind() {
 		return
 	}
 	path, snap := a.savePath(), a.doc.Snapshot()
+	seq := a.saveSeq.Add(1)
 	a.cfg.AddRecent(path)
 	go func() {
 		if data, err := encodeDoc(snap, path); err == nil {
 			os.MkdirAll(filepath.Dir(path), 0o755)
-			writeAtomic(path, data)
+			a.writeNotebook(path, data, seq)
 		}
 	}()
 }
@@ -1201,10 +1215,11 @@ func (a *App) saveNow(path string) {
 		path = a.keptPath()
 		a.liveCopy = false
 	}
+	seq := a.saveSeq.Add(1)
 	data, err := a.encodeFor(path)
 	if err == nil {
 		os.MkdirAll(filepath.Dir(path), 0o755)
-		err = writeAtomic(path, data)
+		err = a.writeNotebook(path, data, seq)
 	}
 	a.saved(path, err, "")
 }
@@ -1223,6 +1238,7 @@ func (a *App) doSave(as bool, quiet bool) {
 		}
 		path := a.savePath()
 		snap := a.doc.Snapshot() // cheap; encoding happens off the UI thread
+		seq := a.saveSeq.Add(1)
 		a.saving = true
 		msg := "Saved"
 		if quiet {
@@ -1236,11 +1252,11 @@ func (a *App) doSave(as bool, quiet bool) {
 			data, err := encodeDoc(snap, path)
 			if err == nil {
 				os.MkdirAll(filepath.Dir(path), 0o755)
-				err = writeAtomic(path, data)
+				err = a.writeNotebook(path, data, seq)
 			}
 			return func() {
 				a.saving = false
-				if a.doc != doc { // switched notebooks meanwhile
+				if a.doc != doc || a.saveSeq.Load() != seq { // switched notebooks or superseded by a newer save
 					return
 				}
 				a.savedUpTo(path, err, msg, snap.Edits)
@@ -1322,13 +1338,7 @@ func (a *App) baseName() string {
 }
 
 func (a *App) exportPNG() {
-	var buf bytes.Buffer
-	i := a.cv.Current()
-	if err := export.PNG(&buf, a.doc.Pages[i].Cropped(36), 3); err != nil {
-		a.notify("Export failed: " + err.Error())
-		return
-	}
-	a.exportBytes(fmt.Sprintf("%s page %d.png", a.baseName(), i+1), buf.Bytes(), "Exported page as PNG")
+	a.openPNGExport()
 }
 
 func (a *App) exportBytes(name string, data []byte, msg string) {
@@ -1352,14 +1362,42 @@ func (a *App) exportBytes(name string, data []byte, msg string) {
 	})
 }
 
-// writeAtomic writes via a temp file + rename so a crash never leaves a
-// half-written notebook.
+func (a *App) writeNotebook(path string, data []byte, seq uint64) error {
+	a.saveMu.Lock()
+	defer a.saveMu.Unlock()
+	if a.saveSeq.Load() != seq {
+		return nil
+	}
+	return writeAtomic(path, data)
+}
+
+// writeAtomic writes via a unique temp file + rename so a crash or
+// concurrent save never leaves a half-written notebook.
 func writeAtomic(path string, data []byte) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	tmp := f.Name()
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Chmod(0o644); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // ---- page actions ----
@@ -1492,6 +1530,7 @@ func (a *App) redo() {
 
 func (a *App) layout(gtx C) {
 	canvas.NoMotion = motionOff // Settings can change it any time
+	plainDock = a.cfg.PlainToolbar
 	a.pageChanges()
 	// Each window has its own material theme: keep it on the app's theme.
 	a.th.Palette.Fg, a.th.Palette.Bg = cText, cSurface
@@ -1542,6 +1581,7 @@ func (a *App) layout(gtx C) {
 			a.tour(gtx)
 		}
 		a.shortcutsSheet(gtx)
+		a.barPanel(gtx)
 		a.palette(gtx)
 		a.enter.home, a.enter.seen = true, true
 		return
@@ -1589,7 +1629,10 @@ func (a *App) layout(gtx C) {
 		a.tour(gtx)
 	}
 	a.exportDialog(gtx)
+	a.pngExportDialog(gtx)
 	a.linkDialog(gtx)
+	a.graphDialog(gtx)
+	a.barPanel(gtx)
 	a.palette(gtx)
 }
 
@@ -1653,7 +1696,7 @@ func (a *App) typing(gtx C) bool {
 		gtx.Source.Focused(&a.penPicker.hex) || gtx.Source.Focused(&a.paperPicker.hex) ||
 		gtx.Source.Focused(&a.fillPicker.hex) || gtx.Source.Focused(&a.homeUI.search) ||
 		gtx.Source.Focused(&a.homeUI.renameEd) || gtx.Source.Focused(&a.homeUI.tagEdit.ed) || gtx.Source.Focused(&a.exportUI.from) ||
-		gtx.Source.Focused(&a.exportUI.to) || gtx.Source.Focused(&a.linkUI.field) ||
+		gtx.Source.Focused(&a.exportUI.to) || gtx.Source.Focused(&a.linkUI.field) || a.graphTyping(gtx) ||
 		gtx.Source.Focused(&a.exportUI.header) || gtx.Source.Focused(&a.statsUI.confirmEd) ||
 		a.findUI.on && gtx.Source.Focused(&a.findUI.field) || a.paletteUI.on || a.searchingShortcuts(gtx) || a.liveTyping(gtx)
 }
@@ -1747,6 +1790,21 @@ func (a *App) handleKeys(gtx C) {
 				a.saveExport()
 			case key.NameEscape:
 				a.cancelExport()
+			}
+			continue
+		}
+		if a.graphUI.on && !a.home {
+			if e.Name == key.NameEscape {
+				a.graphUI.on = false
+			}
+			continue
+		}
+		if a.pngUI.on && !a.home {
+			switch e.Name {
+			case key.NameReturn, key.NameEnter:
+				a.savePNGExport()
+			case key.NameEscape:
+				a.cancelPNGExport()
 			}
 			continue
 		}
@@ -1882,7 +1940,9 @@ func (a *App) handleKeys(gtx C) {
 		case e.Name == key.NameEscape && a.focus:
 			a.focus = false
 		case e.Name == key.NameEscape:
-			if a.showMenu || a.showHelp || a.showStyle {
+			if a.instBar.open { // the instruments' row closes first
+				a.instBar.open = false
+			} else if a.showMenu || a.showHelp || a.showStyle {
 				a.showMenu, a.showStyle = false, false
 				a.closeShortcuts()
 			} else {
@@ -1910,6 +1970,17 @@ func (a *App) runAction(gtx C, act action) {
 		return
 	}
 	switch act {
+	case actRuler:
+		a.cv.ShowInstrument(canvas.Ruler)
+	case actSetSquare:
+		a.cv.ShowInstrument(canvas.SetSquare)
+	case actProtractor:
+		a.cv.ShowInstrument(canvas.Protractor)
+	case actGraph:
+		a.openGraphDialog(gtx)
+	case actTable:
+		a.cv.InsertTable(3, 3)
+		stats.Count("table")
 	case actPalette:
 		a.openPalette()
 	case actSettings:
@@ -1985,9 +2056,9 @@ func (a *App) runAction(gtx C, act action) {
 			a.openShortcuts()
 		}
 	case actThinner:
-		a.scaleWidth(1 / 1.25)
+		a.scaleWidth(gtx.Now, 1/1.25)
 	case actThicker:
-		a.scaleWidth(1.25)
+		a.scaleWidth(gtx.Now, 1.25)
 	case actArrow:
 		a.pickArrow()
 	case actAnnotate:
@@ -2024,7 +2095,7 @@ func (a *App) runAction(gtx C, act action) {
 	}
 }
 
-func (a *App) scaleWidth(f float32) {
+func (a *App) scaleWidth(now time.Time, f float32) {
 	cv := a.cv
 	switch cv.Tool {
 	case canvas.Highlighter:
@@ -2034,6 +2105,7 @@ func (a *App) scaleWidth(f float32) {
 	default:
 		cv.PenWidth = clamp(cv.PenWidth*f, 0.2, 12)
 	}
+	a.showWidthNotice(now)
 }
 
 func clamp(v, lo, hi float32) float32 { return max(lo, min(hi, v)) }

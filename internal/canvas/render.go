@@ -117,6 +117,10 @@ func drawText(ops *op.Ops, e *document.RawElement, sh *text.Shaper) {
 		size = 12
 	}
 	defer turn(ops, e).Pop()
+	if document.IsRich(e) && e.Attr("inkBg") == "" && e.Float("inkWidth") == 0 {
+		drawRich(ops, e, sh) // bold, italic, bullets, checkboxes, wrapping
+		return
+	}
 	defer op.Affine(f32.AffineId().Offset(f32.Pt(e.Float("x"), e.Float("y")))).Push(ops).Pop()
 	gtx := layout.Context{
 		Ops:         ops,

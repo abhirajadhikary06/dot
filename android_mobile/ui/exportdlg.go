@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"archive/zip"
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -40,6 +42,7 @@ type exportState struct {
 	numbers, date widget.Bool    // a small page number; today's date
 	header        widget.Editor  // text along the top of each page
 	cancel, save  widget.Clickable
+	formats       [2]widget.Clickable // PDF, PNG
 
 	key  string // the choices data (or the build in flight) is for
 	busy bool
@@ -266,6 +269,10 @@ func (a *App) exportClicks(gtx C) {
 	if s.save.Clicked(gtx) {
 		a.saveExport()
 	}
+	if s.formats[1].Clicked(gtx) { // PNG: the current page as an image
+		s.on, s.data = false, nil
+		a.openPNGExport()
+	}
 }
 
 func (a *App) exportDialog(gtx C) {
@@ -291,6 +298,7 @@ func (a *App) exportDialog(gtx C) {
 					l.Color = cText
 					return layout.Inset{Bottom: 4}.Layout(gtx, l.Layout)
 				}),
+				layout.Rigid(func(gtx C) D { return a.exportFormats(gtx, &s.formats, 0) }),
 				layout.Rigid(func(gtx C) D { return a.title(gtx, "PAGES") }),
 				layout.Rigid(func(gtx C) D {
 					return flow(gtx,
@@ -472,4 +480,238 @@ func plural(n int, word string) string {
 		return word
 	}
 	return word + "s"
+}
+
+// pngExportState is the Export as PNG dialog: this page or all of them
+// (one PNG each, in a ZIP), and the scale (1x, 2x, 3x).
+type pngExportState struct {
+	on      bool
+	all     bool                // every page, as a ZIP
+	pages   [2]widget.Clickable // this page, all pages
+	busy    bool                // a ZIP is being made
+	scales  [3]widget.Clickable
+	scale   int // 1, 2, or 3 (0 defaults to 3)
+	cancel  widget.Clickable
+	save    widget.Clickable
+	formats [2]widget.Clickable // PDF, PNG
+}
+
+var pngScales = [3]int{1, 2, 3}
+
+func (a *App) openPNGExport() {
+	if a.pngUI.on || a.pngUI.busy || len(a.doc.Pages) == 0 {
+		return
+	}
+	a.cv.FinishText()
+	if a.pngUI.scale == 0 {
+		a.pngUI.scale = 3
+	}
+	a.pngUI.on = true
+	a.showMenu, a.showHelp, a.showStyle = false, false, false
+}
+
+func (a *App) cancelPNGExport() {
+	a.pngUI.on = false
+}
+
+func (a *App) savePNGExport() {
+	s := &a.pngUI
+	s.on = false
+	scale := s.scale
+	if scale == 0 {
+		scale = 3
+	}
+	if s.all && len(a.doc.Pages) > 1 {
+		a.exportPNGZip(float32(scale))
+		return
+	}
+	i := a.cv.Current()
+	if i < 0 || i >= len(a.doc.Pages) {
+		return
+	}
+	var buf bytes.Buffer
+	if err := export.PNG(&buf, a.doc.Pages[i].Cropped(36), float32(scale)); err != nil {
+		a.notify("Export failed: " + err.Error())
+		return
+	}
+	a.exportBytes(fmt.Sprintf("%s page %d.png", a.baseName(), i+1), buf.Bytes(), "Exported page as PNG")
+}
+
+// exportPNGZip renders every page as a PNG, in the background, and saves
+// them in one ZIP: "<notebook> page 01.png", "… page 02.png" and so on.
+func (a *App) exportPNGZip(scale float32) {
+	snap, name := a.doc.Snapshot(), a.baseName()
+	a.pngUI.busy = true
+	a.notify(fmt.Sprintf("Making %d PNGs…", len(snap.Pages)))
+	a.async(func() func() {
+		data, n, err := pngZip(snap.Pages, name, scale)
+		return func() {
+			a.pngUI.busy = false
+			if err != nil {
+				a.notify("Export failed: " + err.Error())
+				return
+			}
+			a.exportBytes(name+" PNG.zip", data, fmt.Sprintf("Exported %d pages as PNG (ZIP)", n))
+		}
+	})
+}
+
+// pngZip is a ZIP of pages as PNGs, numbered so they sort in order, and
+// how many went in (a page with nothing to show, an empty unlimited one,
+// is left out). PNGs are compressed already, so they're stored as they are.
+func pngZip(pages []*document.Page, name string, scale float32) ([]byte, int, error) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	digits, n := max(2, len(strconv.Itoa(len(pages)))), 0
+	for i, p := range pages {
+		p = p.Cropped(36)
+		if sz, _ := export.PNGSize(p, scale); sz.X <= 0 || sz.Y <= 0 {
+			continue
+		}
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: fmt.Sprintf("%s page %0*d.png", name, digits, i+1), Method: zip.Store, Modified: time.Now()})
+		if err == nil {
+			err = export.PNG(w, p, scale)
+		}
+		if err != nil {
+			return nil, 0, fmt.Errorf("page %d: %w", i+1, err)
+		}
+		n++
+	}
+	if err := zw.Close(); err != nil {
+		return nil, 0, err
+	}
+	if n == 0 {
+		return nil, 0, errors.New("every page is empty")
+	}
+	return buf.Bytes(), n, nil
+}
+
+func (a *App) pngExportClicks(gtx C) {
+	s := &a.pngUI
+	for i := range s.pages {
+		if s.pages[i].Clicked(gtx) {
+			s.all = i == 1
+		}
+	}
+	for i := range s.scales {
+		if s.scales[i].Clicked(gtx) {
+			s.scale = pngScales[i]
+		}
+	}
+	if s.cancel.Clicked(gtx) {
+		a.cancelPNGExport()
+	}
+	if s.on && s.formats[0].Clicked(gtx) { // back to PDF
+		a.cancelPNGExport()
+		a.exportPDF()
+	}
+	if s.save.Clicked(gtx) {
+		a.savePNGExport()
+	}
+}
+
+func (a *App) pngExportDialog(gtx C) {
+	s := &a.pngUI
+	a.pngExportClicks(gtx)
+	if !s.on {
+		return
+	}
+	if s.scale == 0 {
+		s.scale = 3
+	}
+	i := a.cv.Current()
+	all := s.all && len(a.doc.Pages) > 1
+	var res string
+	if i >= 0 && i < len(a.doc.Pages) {
+		sz, eff := export.PNGSize(a.doc.Pages[i].Cropped(36), float32(s.scale))
+		res = fmt.Sprintf("%d × %d px", sz.X, sz.Y)
+		if eff > 0 && eff < float32(s.scale)-0.05 {
+			res += fmt.Sprintf(" (capped at %.1f×)", eff)
+		}
+	}
+
+	paint.FillShape(gtx.Ops, color.NRGBA{0, 0, 0, 0x70}, clip.Rect{Max: gtx.Constraints.Max}.Op())
+	block(gtx, image.Rectangle{Max: gtx.Constraints.Max}, 0)
+	at(gtx, layout.Center, layout.Inset{}, func(gtx C) D {
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(32), gtx.Dp(360))
+		gtx.Constraints.Min = image.Point{}
+		return card(gtx, func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx C) D {
+					l := material.H6(a.th, "Export as PNG")
+					l.Color = cText
+					return layout.Inset{Bottom: 4}.Layout(gtx, l.Layout)
+				}),
+				layout.Rigid(func(gtx C) D { return a.exportFormats(gtx, &s.formats, 1) }),
+				layout.Rigid(func(gtx C) D {
+					if len(a.doc.Pages) < 2 {
+						return D{}
+					}
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx C) D { return a.title(gtx, "PAGES") }),
+						layout.Rigid(func(gtx C) D {
+							return flow(gtx,
+								func(gtx C) D {
+									return a.chip(gtx, &s.pages[0], fmt.Sprintf("This page (%d)", i+1), !s.all)
+								},
+								func(gtx C) D {
+									return a.chip(gtx, &s.pages[1], fmt.Sprintf("All %d pages · ZIP", len(a.doc.Pages)), s.all)
+								},
+							)
+						}),
+					)
+				}),
+				layout.Rigid(func(gtx C) D { return a.title(gtx, "SCALE") }),
+				layout.Rigid(func(gtx C) D {
+					var cs []layout.Widget
+					for idx, v := range pngScales {
+						cs = append(cs, func(gtx C) D {
+							return a.chip(gtx, &s.scales[idx], fmt.Sprintf("%d×", v), s.scale == v)
+						})
+					}
+					return flow(gtx, cs...)
+				}),
+				layout.Rigid(func(gtx C) D { return a.title(gtx, "DETAILS") }),
+				layout.Rigid(func(gtx C) D {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx C) D {
+							if all {
+								return a.detailRow(gtx, "Pages", fmt.Sprintf("all %d, one PNG each, in a ZIP", len(a.doc.Pages)))
+							}
+							return a.detailRow(gtx, "Page", fmt.Sprintf("%d of %d", i+1, len(a.doc.Pages)))
+						}),
+						layout.Rigid(func(gtx C) D {
+							if all {
+								return a.detailRow(gtx, "This page", res)
+							}
+							return a.detailRow(gtx, "Resolution", res)
+						}),
+					)
+				}),
+				layout.Rigid(func(gtx C) D {
+					return layout.Inset{Top: 14}.Layout(gtx, func(gtx C) D {
+						return layout.Flex{Spacing: layout.SpaceStart}.Layout(gtx,
+							layout.Rigid(func(gtx C) D { return a.chip(gtx, &s.cancel, "Cancel", false) }),
+							layout.Rigid(func(gtx C) D { return a.chip(gtx, &s.save, "Export…", true) }),
+						)
+					})
+				}),
+			)
+		})
+	})
+}
+
+// exportFormats is the PDF / PNG switch at the top of both export dialogs
+// (on is the one showing), so Cmd/Ctrl+E reaches either.
+func (a *App) exportFormats(gtx C, cs *[2]widget.Clickable, on int) D {
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return a.title(gtx, "FORMAT") }),
+		layout.Rigid(func(gtx C) D {
+			return flow(gtx,
+				func(gtx C) D { return a.chip(gtx, &cs[0], "PDF", on == 0) },
+				func(gtx C) D { return a.chip(gtx, &cs[1], "PNG images", on == 1) },
+			)
+		}),
+	)
 }

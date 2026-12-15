@@ -126,6 +126,10 @@ func rawBox(it *RawElement) (Rect, bool) {
 			longest = max(longest, len([]rune(l)))
 		}
 		p := f32.Pt(it.Float("x"), it.Float("y"))
+		if IsRich(it) && RichSize != nil { // formatted: measured as it's laid out
+			w, h := RichSize(it)
+			return Rect{p, p.Add(f32.Pt(w, h))}, true
+		}
 		if w := it.Float("inkWidth"); w > 0 { // wrapped label: estimate wrapped lines
 			n := 0
 			for _, l := range lines {

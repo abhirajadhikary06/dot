@@ -274,7 +274,15 @@ type Canvas struct {
 	badges   []badge           // link badges drawn this frame, for clicks
 	// OnOpenLink opens a web link (page links are followed here).
 	OnOpenLink func(link string)
-	clipboard  []document.Item
+	// The geometry instrument out (instruments.go), the edge the stroke
+	// being drawn follows, and what moving or turning it started from.
+	inst                 *instrument
+	follow               *edgeGuide
+	instGrab             f32.Point
+	instFrom, instAngle0 float32
+	instDp               float32    // px per dp, as last drawn
+	tdrag                *tableDrag // a table border being dragged (table.go)
+	clipboard            []document.Item
 
 	caches map[*document.Page]*pageCache
 	frame  uint64
@@ -316,8 +324,12 @@ const (
 	gShape
 	gErase
 	gCrop
+	gTextBox     // dragging out a text box that wraps
+	gTableBorder // dragging a table's column or row border
 	gBend
 	gLaser
+	gInstMove   // moving the ruler (or set square, protractor)
+	gInstRotate // turning it by its knob
 	gLasso
 	gMove
 	gScale
@@ -352,6 +364,7 @@ func New(doc *document.Document, hist *document.History, in *input.Provider, th 
 
 // SetDocument swaps in a freshly loaded or new document.
 func (c *Canvas) SetDocument(d *document.Document) {
+	c.inst, c.follow = nil, nil
 	c.Doc = d
 	c.live, c.erased, c.gesture, c.sel, c.editing, c.crop = nil, nil, gNone, nil, nil, nil
 	c.pan = f32.Point{}
@@ -422,6 +435,65 @@ func (c *Canvas) fitZoom() float32 {
 
 // FitWidth smoothly zooms so the widest page fills the view width.
 func (c *Canvas) FitWidth() { c.animateZoom(c.fitZoom(), c.center()) }
+
+// ResetZoom smoothly zooms back to 100%.
+func (c *Canvas) ResetZoom() { c.animateZoom(1, c.center()) }
+
+func (c *Canvas) animateZoomTo(z float32, p *document.Page, pt f32.Point) {
+	c.CentreOn(p, pt)
+	c.animateZoom(z, c.center())
+}
+
+// ZoomToFit smoothly zooms and centres the current page (or its content on an
+// unlimited canvas) so it fits inside the view.
+func (c *Canvas) ZoomToFit() {
+	if len(c.Doc.Pages) == 0 || c.scale == 0 || c.view.X <= 0 || c.view.Y <= 0 {
+		return
+	}
+	p := c.Doc.Pages[c.Current()]
+	pxPerDp := c.scale / c.Zoom
+	margin := marginDp * pxPerDp
+	availW := max(1, float32(c.view.X)-2*margin)
+	availH := max(1, float32(c.view.Y)-2*margin)
+	var w, h float32
+	var center f32.Point
+	if p.Infinite {
+		if b, ok := p.ContentBounds(); ok {
+			w, h = max(1, b.Max.X-b.Min.X), max(1, b.Max.Y-b.Min.Y)
+			center = f32.Pt((b.Min.X+b.Max.X)/2, (b.Min.Y+b.Max.Y)/2)
+		} else {
+			c.FitWidth()
+			return
+		}
+	} else {
+		w, h = max(1, p.Width), max(1, p.Height)
+		center = f32.Pt(p.Width/2, p.Height/2)
+	}
+	z := min(availW/(w*pxPerDp), availH/(h*pxPerDp))
+	c.animateZoomTo(max(minZoom, min(3, z)), p, center)
+}
+
+// ZoomToSelection smoothly zooms and centres the current selection in the view.
+func (c *Canvas) ZoomToSelection() bool {
+	if c.sel == nil || c.pageIndex(c.sel.page) < 0 || c.scale == 0 || c.view.X <= 0 || c.view.Y <= 0 {
+		return false
+	}
+	b := c.sel.bounds
+	if c.sel.move != (f32.Point{}) {
+		b.Min = b.Min.Add(c.sel.move)
+		b.Max = b.Max.Add(c.sel.move)
+	}
+	pxPerDp := c.scale / c.Zoom
+	margin := 2 * marginDp * pxPerDp
+	availW := max(1, float32(c.view.X)-2*margin)
+	availH := max(1, float32(c.view.Y)-2*margin)
+	w := max(1, b.Max.X-b.Min.X)
+	h := max(1, b.Max.Y-b.Min.Y)
+	z := min(availW/(w*pxPerDp), availH/(h*pxPerDp))
+	center := f32.Pt((b.Min.X+b.Max.X)/2, (b.Min.Y+b.Max.Y)/2)
+	c.animateZoomTo(max(minZoom, min(maxZoom, z)), c.sel.page, center)
+	return true
+}
 
 // animate advances zoom/scroll animations with frame-rate independent
 // easing (~70 ms time constant), so they feel the same at 60 or 120 Hz.
@@ -785,6 +857,7 @@ func (c *Canvas) Layout(gtx layout.Context) layout.Dimensions {
 		in()
 	}
 	c.drawGhosts(gtx)
+	c.drawInstrument(gtx)
 	c.drawAddPage(gtx)
 	c.drawSelectionChrome(gtx)
 	c.drawSproutHandles(gtx)
@@ -832,10 +905,23 @@ func (c *Canvas) cursor() pointer.Cursor {
 		return pointer.CursorPointer
 	case c.gesture == gPan:
 		return pointer.CursorGrabbing
+	case c.gesture == gInstMove:
+		return pointer.CursorGrabbing
 	case c.gesture == gNone && c.hovering && c.overAddButton(c.hover):
 		return pointer.CursorPointer
 	case c.ReadOnly || c.SpacePan || c.Tool == Hand:
 		return pointer.CursorGrab
+	case c.gesture == gTableBorder:
+		if c.tdrag != nil && c.tdrag.row {
+			return pointer.CursorRowResize
+		}
+		return pointer.CursorColResize
+	case c.gesture == gNone && c.tableHover():
+		cur, _ := c.tableCursor()
+		return cur
+	case c.gesture == gNone && c.instHover():
+		cur, _ := c.instCursor()
+		return cur
 	case c.Tool == Eraser: // drawn by the canvas
 		return pointer.CursorNone
 	case c.Tool == Pen, c.Tool == Highlighter:
@@ -1014,6 +1100,8 @@ func (c *Canvas) drawOverlay(gtx layout.Context, p *document.Page) {
 			DrawItem(gtx.Ops, carried(c.bend.label, c.bend.old, c.bend.cur))
 		}
 	}
+	c.drawTextBoxDrag(gtx.Ops, p)
+	c.drawTableDrag(gtx.Ops, p)
 	c.drawHot(gtx, p)
 	if c.gesture == gLasso && c.gPage == p && c.SelectBox && len(c.lasso) == 4 {
 		var path clip.Path
@@ -1112,6 +1200,11 @@ func (c *Canvas) handleEvents(gtx layout.Context) {
 				c.OnAddPage()
 				continue
 			}
+			c.follow = nil
+			if !c.ReadOnly && !c.SpacePan && c.Tool != Hand && !e.Buttons.Contain(pointer.ButtonSecondary) && !e.Buttons.Contain(pointer.ButtonTertiary) &&
+				c.instPress(gtx, e) {
+				continue // moving or turning the instrument
+			}
 			if c.ReadOnly || e.Source == pointer.Touch && !c.fingerWrites() || c.SpacePan || c.Tool == Hand ||
 				e.Buttons.Contain(pointer.ButtonSecondary) || e.Buttons.Contain(pointer.ButtonTertiary) {
 				c.gesture, c.panLast = gPan, e.Position
@@ -1142,10 +1235,16 @@ func (c *Canvas) handleEvents(gtx layout.Context) {
 			c.release(gtx, e)
 			c.zoomRelease(wrote)
 		case pointer.Cancel:
-			if c.gesture != gPan {
+			if c.gesture == gInk && c.gPage != nil {
+				// Keep what was written so far, as if the pen had lifted
+				// where it last was (a Cancel carries no position). The
+				// system interrupting a stroke mustn't lose writing; a stray
+				// mark is one undo away.
+				e.Position = c.toScreen(c.gPage, c.gLast)
 				c.release(gtx, e)
+			} else {
+				c.cancelGesture()
 			}
-			c.gesture = gNone
 			c.zoomRelease(nil)
 		}
 	}

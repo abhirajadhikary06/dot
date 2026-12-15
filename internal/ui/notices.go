@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"gioui.org/widget/material"
 	"golang.org/x/exp/shiny/materialdesign/icons"
 
+	"dot/internal/canvas"
 	"dot/internal/stats"
 )
 
@@ -23,11 +25,31 @@ import (
 // fades away. They take no input: writing carries on under them.
 
 const (
-	noticeIn  = 260 * time.Millisecond
-	noticeOut = 220 * time.Millisecond
-	toastFor  = 2500 * time.Millisecond
-	popHold   = 3600 * time.Millisecond
+	noticeIn       = 260 * time.Millisecond
+	noticeOut      = 220 * time.Millisecond
+	toastFor       = 2500 * time.Millisecond
+	widthNoticeFor = 1800 * time.Millisecond
+	popHold        = 3600 * time.Millisecond
 )
+
+type widthNotice struct {
+	from  time.Time
+	until time.Time
+}
+
+func (a *App) showWidthNotice(now time.Time) {
+	if now.IsZero() {
+		now = time.Now()
+	}
+	n := &a.widthNotice
+	if n.until.IsZero() || !now.Before(n.until.Add(noticeOut)) {
+		n.from = now
+	} else if !now.Before(n.until) {
+		// Already fading out: restore it smoothly without re-sliding from off-screen.
+		n.from = now.Add(-noticeIn)
+	}
+	n.until = now.Add(widthNoticeFor)
+}
 
 var (
 	gDone = iconGlyph(icons.ActionCheckCircle)
@@ -84,6 +106,23 @@ func (a *App) notices(gtx C) {
 		y -= gtx.Dp(10)
 	}
 
+	if !a.home && !a.widthNotice.until.IsZero() {
+		n := &a.widthNotice
+		if gtx.Now.Before(n.until.Add(noticeOut)) {
+			el := max(0, gtx.Now.Sub(n.from))
+			hold := max(0, n.until.Sub(n.from)-noticeIn)
+			k := inView(el, hold)
+			if el < noticeIn || !gtx.Now.Before(n.until) {
+				gtx.Execute(op.InvalidateCmd{})
+			} else {
+				gtx.Execute(op.InvalidateCmd{At: n.until})
+			}
+			place(k, a.widthCard)
+		} else {
+			*n = widthNotice{}
+		}
+	}
+
 	came := a.toastUntil.Add(-toastFor)
 	if el := gtx.Now.Sub(came); a.toast != "" && el < toastFor+noticeOut {
 		k := inView(el, toastFor-noticeIn)
@@ -126,6 +165,71 @@ func noticeCard(gtx C, w layout.Widget) D {
 	paint.FillShape(gtx.Ops, cBorder, clip.Stroke{Path: clip.UniformRRect(r, rad).Path(gtx.Ops), Width: 1}.Op())
 	m.call.Add(gtx.Ops)
 	return m.dims
+}
+
+func (a *App) widthSummary() (label, value string, col color.NRGBA, frac float32) {
+	cv := a.cv
+	switch cv.Tool {
+	case canvas.Highlighter:
+		col = cv.HighlighterColor
+		col.A = 0xff
+		return "Highlighter", fmt.Sprintf("%.0f pt", cv.HighlighterWidth), col, logUnmap(cv.HighlighterWidth, 2, 40)
+	case canvas.Eraser:
+		return "Eraser", fmt.Sprintf("%.0f pt", cv.EraserRadius*2), cMuted, logUnmap(cv.EraserRadius, 2, 50)
+	case canvas.Shape:
+		col = cv.PenColor
+		col.A = 0xff
+		return "Shape", fmt.Sprintf("%.1f pt", cv.PenWidth), col, logUnmap(cv.PenWidth, 0.2, 12)
+	default:
+		col = cv.PenColor
+		col.A = 0xff
+		return "Pen", fmt.Sprintf("%.1f pt", cv.PenWidth), col, logUnmap(cv.PenWidth, 0.2, 12)
+	}
+}
+
+func (a *App) widthCard(gtx C) D {
+	label, value, col, frac := a.widthSummary()
+	frac = clamp01(frac)
+	return noticeCard(gtx, func(gtx C) D {
+		return layout.Inset{Top: 10, Bottom: 10, Left: 12, Right: 14}.Layout(gtx, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx C) D {
+					sz := gtx.Dp(22)
+					d := int(float32(gtx.Dp(4)) + frac*float32(gtx.Dp(16)))
+					c := image.Rect((sz-d)/2, (sz-d)/2, (sz+d)/2, (sz+d)/2)
+					paint.FillShape(gtx.Ops, cBorder, clip.Ellipse(c.Inset(-1)).Op(gtx.Ops))
+					paint.FillShape(gtx.Ops, col, clip.Ellipse(c).Op(gtx.Ops))
+					return D{Size: image.Pt(sz, sz)}
+				}),
+				layout.Rigid(layout.Spacer{Width: 10}.Layout),
+				layout.Rigid(func(gtx C) D {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx C) D {
+							return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+								layout.Rigid(func(gtx C) D { return a.text(gtx, label+"  ", cMuted, 12) }),
+								layout.Rigid(func(gtx C) D {
+									l := material.Body1(a.th, value)
+									l.Font.Weight, l.Color, l.TextSize = font.SemiBold, cText, unit.Sp(13.5)
+									return l.Layout(gtx)
+								}),
+							)
+						}),
+						layout.Rigid(layout.Spacer{Height: 5}.Layout),
+						layout.Rigid(func(gtx C) D {
+							w, h := gtx.Dp(96), gtx.Dp(3)
+							track := image.Rectangle{Max: image.Pt(w, h)}
+							paint.FillShape(gtx.Ops, cSurface2, clip.UniformRRect(track, h/2).Op(gtx.Ops))
+							if fillW := int(float32(w) * frac); fillW > 0 {
+								fill := image.Rectangle{Max: image.Pt(max(h, fillW), h)}
+								paint.FillShape(gtx.Ops, cAccent, clip.UniformRRect(fill, h/2).Op(gtx.Ops))
+							}
+							return D{Size: track.Max}
+						}),
+					)
+				}),
+			)
+		})
+	})
 }
 
 func (a *App) toastCard(gtx C) D {

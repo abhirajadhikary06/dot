@@ -47,13 +47,19 @@ func PDFQuality(w io.Writer, d *document.Document, q Quality) error {
 					continue
 				}
 				fam, bold, _ := canvas.ParseFont(e.Attr("font"))
-				key := handKey(fam, bold)
-				if _, done := pw.handFonts[key]; done || !canvas.IsHandwriting(fam) {
-					continue
+				faces := []bool{bold}
+				if document.IsRich(e) && !bold {
+					faces = append(faces, true) // its **bold** words
 				}
-				name := fmt.Sprintf("H%d", len(pw.handFonts))
-				pw.handFonts[key] = name
-				fmt.Fprintf(&fonts, " /%s %d 0 R", name, pw.embedTrueType(fam, bold))
+				for _, b := range faces {
+					key := handKey(fam, b)
+					if _, done := pw.handFonts[key]; done || !canvas.IsHandwriting(fam) {
+						continue
+					}
+					name := fmt.Sprintf("H%d", len(pw.handFonts))
+					pw.handFonts[key] = name
+					fmt.Fprintf(&fonts, " /%s %d 0 R", name, pw.embedTrueType(fam, b))
+				}
 			}
 		}
 	}
@@ -351,6 +357,10 @@ func (pw *pdfWriter) textOps(b *bytes.Buffer, e *document.RawElement, rs *resour
 		}
 		fmt.Fprintf(b, "%s rg %s %s %s %s re f\n", rgb(c), f(x-3), f(y-1), f(w+6), f(float32(len(lines))*size*1.15+2))
 	}
+	if document.IsRich(e) && e.Attr("inkBg") == "" && e.Float("inkWidth") == 0 {
+		pw.richOps(b, e, size, rs)
+		return
+	}
 	if a := e.Color().A; a < 255 {
 		alphaState(b, a, rs)
 	}
@@ -368,6 +378,62 @@ func (pw *pdfWriter) textOps(b *bytes.Buffer, e *document.RawElement, rs *resour
 		fmt.Fprintf(b, "1 0 0 -1 %s %s Tm (%s) Tj\n", f(x+ln.dx), f(y+rise+float32(i)*size*1.15), pdfString(ln.text))
 	}
 	b.WriteString("ET\n")
+}
+
+// richOps writes a formatted text box from the same layout as the
+// screen: each run in its face, then the bullets and checkboxes.
+func (pw *pdfWriter) richOps(b *bytes.Buffer, e *document.RawElement, size float32, rs *resources) {
+	x, y := e.Float("x"), e.Float("y")
+	lay := canvas.LayoutRich(e, pw.metrics.Width)
+	fam, boxBold, boxItalic := canvas.ParseFont(e.Attr("font"))
+	ink := e.Color()
+	faded := ink
+	faded.A = uint8(float32(ink.A) * 0.5)
+	for _, r := range lay.Runs {
+		bold, italic := boxBold || r.Bold, boxItalic || r.Italic
+		attr := canvas.FontAttr(fam, bold, italic)
+		res := fmt.Sprintf("F%d", fontIndex(attr))
+		rise := size * 0.9
+		if canvas.IsHandwriting(fam) {
+			if n, ok := pw.handFonts[handKey(fam, bold)]; ok {
+				res, rise = n, pw.metrics.baseline(attr, size)
+			}
+		}
+		col := ink
+		if r.Done {
+			col = faded
+		}
+		b.WriteString("q\n")
+		if col.A < 255 {
+			alphaState(b, col.A, rs)
+		}
+		fmt.Fprintf(b, "BT %s rg /%s %s Tf 1 0 0 -1 %s %s Tm (%s) Tj ET\n", rgb(col), res, f(size), f(x+r.X), f(y+r.Y+rise), pdfString(r.Text))
+		if r.Done { // struck through
+			w := pw.metrics.Width(attr, size, r.Text)
+			fmt.Fprintf(b, "%s rg %s %s %s %s re f\n", rgb(col), f(x+r.X), f(y+r.Y+lay.LineH*0.52), f(w), f(max(1, size*0.07)))
+		}
+		b.WriteString("Q\n")
+	}
+	if ink.A < 255 {
+		b.WriteString("q\n")
+		alphaState(b, ink.A, rs)
+		defer b.WriteString("Q\n")
+	}
+	for _, mk := range lay.Marks {
+		s, mx, my := mk.Size, x+mk.X, y+mk.Y
+		switch mk.Kind {
+		case document.BulletLine:
+			fmt.Fprintf(b, "%s rg ", rgb(ink))
+			circlePath(b, f32.Pt(mx+s*0.45, my+s*0.5), s*0.2)
+			b.WriteString("f\n")
+		case document.TaskLine:
+			fmt.Fprintf(b, "%s RG %s w %s %s %s %s re S\n", rgb(ink), f(max(0.8, s*0.09)), f(mx), f(my), f(s), f(s))
+		case document.TaskDoneLine:
+			fmt.Fprintf(b, "%s rg %s %s %s %s re f\n", rgb(ink), f(mx), f(my), f(s), f(s))
+			fmt.Fprintf(b, "1 1 1 RG %s w 1 J 1 j %s %s m %s %s l %s %s l S\n", f(max(0.8, s*0.13)),
+				f(mx+s*0.24), f(my+s*0.52), f(mx+s*0.43), f(my+s*0.72), f(mx+s*0.78), f(my+s*0.3))
+		}
+	}
 }
 
 type textLine struct {

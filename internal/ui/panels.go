@@ -22,6 +22,7 @@ import (
 	"dot/internal/canvas"
 	"dot/internal/document"
 	"dot/internal/ink"
+	"dot/internal/plot"
 	"dot/internal/update"
 )
 
@@ -271,7 +272,8 @@ func (a *App) tabletTopBar(gtx C, edge unit.Dp) (dock, actions image.Rectangle, 
 	more := recordWidget(g, func(gtx C) D { return pill(gtx, a.pageButtons) })
 	tools := recordWidget(g, a.dock)
 	w, e, gap := gtx.Constraints.Max.X, gtx.Dp(edge), gtx.Dp(12)
-	uw, mw, dw := undo.dims.Size.X, more.dims.Size.X, tools.dims.Size.X
+	// Room is kept for the whole bar, open, so nothing moves as it morphs.
+	uw, mw, dw := undo.dims.Size.X, more.dims.Size.X, max(a.morph.fullW, tools.dims.Size.X)
 	if uw+dw+mw+2*gap+2*e > w {
 		return dock, actions, false
 	}
@@ -288,7 +290,7 @@ func (a *App) tabletTopBar(gtx C, edge unit.Dp) (dock, actions image.Rectangle, 
 	// The tools in the middle of the window, or as near it as the groups
 	// at the sides allow.
 	x := min(max((w-dw)/2, e+uw+gap), w-e-mw-gap-dw)
-	dock = place(tools, x)
+	dock = place(tools, x+(dw-tools.dims.Size.X)/2)
 	return dock, actions, true
 }
 
@@ -299,6 +301,7 @@ func (a *App) canvasArea(gtx C) D {
 	a.liveClicks(gtx)                              // before the buttons are drawn: drawing a button uses up its clicks
 	a.cv.Layout(scaled(gtx, 100/float32(uiScale))) // the page keeps its own size
 	a.liveCursors(gtx)                             // where the others are
+	a.updateMorph(gtx)                             // the tool bar: open, or the orb while writing
 
 	if touchUI && !a.showStyle {
 		a.styleFull = false // closed: next time the quick bar again
@@ -316,7 +319,7 @@ func (a *App) canvasArea(gtx C) D {
 	if actionsW == 0 {
 		actionsW = gtx.Dp(300)
 	}
-	if dw := a.lastDock.Dx(); dw > 0 && (size.X+dw)/2+gtx.Dp(12) > size.X-gtx.Dp(edge)-actionsW {
+	if dw := max(a.morph.fullW, a.lastDock.Dx()); dw > 0 && (size.X+dw)/2+gtx.Dp(12) > size.X-gtx.Dp(edge)-actionsW {
 		actionsTop = unit.Dp(float32(a.lastDock.Max.Y)/gtx.Metric.PxPerDp) + 8
 		top = actionsTop + 54
 	}
@@ -325,6 +328,8 @@ func (a *App) canvasArea(gtx C) D {
 	topRight := a.cfg.KeepButtons || !touchUI && a.hoverNear(gtx, "tr", image.Rect(size.X-gtx.Dp(400), 0, size.X, gtx.Dp(actionsTop)+gtx.Dp(100))) ||
 		a.showPages || a.showSetup || a.showHelp || a.tourUI.on || a.stickerUI.on
 	bottomLeft := a.cfg.KeepButtons || !touchUI && a.hoverNear(gtx, "bl", image.Rect(0, size.Y-gtx.Dp(110), gtx.Dp(380), size.Y)) || a.showMenu
+	// The zoom buttons, bottom right, likewise: there when the pointer is.
+	bottomRight := a.cfg.KeepButtons || a.tourUI.on || !touchUI && a.hoverNear(gtx, "br", image.Rect(size.X-gtx.Dp(420), size.Y-gtx.Dp(110), size.X, size.Y))
 	// A tablet puts its top buttons on one row with the tools, when they fit.
 	oneRow, dockRect := false, image.Rectangle{}
 	if touchUI && topRight && !a.focus {
@@ -363,9 +368,14 @@ func (a *App) canvasArea(gtx C) D {
 	}
 	a.tourUI.dock, a.lastDock = dock, dock
 	// The colour & thickness button comes just before the favourites.
-	sx := dock.Max.X - gtx.Dp(6) - a.favRowW
-	a.tourUI.style = image.Rect(sx-gtx.Dp(36), dock.Min.Y+gtx.Dp(4), sx, dock.Max.Y-gtx.Dp(4))
+	padX, _ := dockPad()
+	sx := dock.Max.X - gtx.Dp(padX) - a.favRowW
+	a.tourUI.style = image.Rect(sx-gtx.Dp(dockSize()), dock.Min.Y+gtx.Dp(4), sx, dock.Max.Y-gtx.Dp(4))
 	a.tourUI.favs = image.Rect(sx, dock.Min.Y+gtx.Dp(4), max(sx+gtx.Dp(40), dock.Max.X-gtx.Dp(6)), dock.Max.Y-gtx.Dp(4))
+	// The instruments button is just before the colour button, a separator
+	// between: its row of instruments hangs under it.
+	a.instBar.at = a.instAt(gtx, dock)
+	a.instRow(gtx)
 	quick := a.quickFor()
 	a.pop(gtx, "quickbar", func() bool { return a.showStyle && quick }, popSlide(gtx, 0, -10), func(gtx C) {
 		at(gtx, layout.N, layout.Inset{Top: top}, a.quickBar)
@@ -401,7 +411,7 @@ func (a *App) canvasArea(gtx C) D {
 				}),
 			)
 		})
-		if !touchUI || a.cfg.KeepButtons { // a tablet shows zoom with the rest, from the eye button
+		if bottomRight { // a tablet shows zoom with the rest, from the eye button
 			a.tourUI.zoom = atRect(gtx, layout.SE, layout.UniformInset(edge), a.zoomPill)
 		}
 		done()
@@ -410,49 +420,34 @@ func (a *App) canvasArea(gtx C) D {
 	return D{Size: size}
 }
 
-func (a *App) dock(gtx C) D {
-	tips := []string{tip("Select (lasso)", actSelect), tip("Pen", actPen), tip("Highlighter", actHighlighter), tip("Eraser", actEraser), tip("Shapes (square, circle, star…)", actShapes), tip("Fill", actFill), tip("Text", actText), tip("Laser pointer", actLaser), tip("Pan", actHand) + " · hold Space"}
-	glyphs := []glyph{gSelect, gPen, gHighlight, gEraser, gShape, gFill, gText, gLaser, gHand}
-	return pill(gtx, func(gtx C) D {
-		// The chosen tool's accent is one marker, sliding from tool to tool.
-		slot, chosen := gtx.Dp(36)+2*gtx.Dp(2), -1
-		arrow := a.arrowSel && a.cv.Tool == canvas.Select
-		for i := range toolOrder {
-			if a.toolActive(toolOrder[i]) && !(i == 0 && arrow) {
-				chosen = i
-				if i > 0 {
-					chosen++ // after the arrow
-				}
-				break
-			}
+// dockContent is the tool bar's buttons, without its capsule (see dock,
+// in dockmorph.go, which shapes it).
+func (a *App) dockContent(gtx C) D {
+	items := a.dockShown() // in the order chosen, without the hidden ones
+	// The chosen tool's accent is one marker, sliding from tool to tool.
+	bsz := gtx.Dp(dockSize())
+	slot, chosen := bsz+2*gtx.Dp(dockGap()), -1
+	for i, it := range items {
+		if it.tool && it.active {
+			chosen = i
+			break
 		}
-		if arrow {
-			chosen = 1
-		}
-		if chosen >= 0 {
-			x, _ := a.slideTo(gtx, &a.tools, chosen*slot+gtx.Dp(2), gtx.Dp(36))
-			r := image.Rect(x, 0, x+gtx.Dp(36), gtx.Dp(36))
-			paint.FillShape(gtx.Ops, cAccent, clip.UniformRRect(r, gtx.Dp(9)).Op(gtx.Ops))
-		}
-		var children []layout.FlexChild
-		for i := range toolOrder {
-			i := i
-			children = append(children, layout.Rigid(func(gtx C) D {
-				return layout.Inset{Left: 2, Right: 2}.Layout(gtx, func(gtx C) D {
-					return a.iconBtnOn(gtx, &a.tools[i], glyphs[i], a.toolActive(toolOrder[i]) && !(i == 0 && arrow), tips[i], true)
-				})
-			}))
-			if i == 0 { // the arrow sits beside the lasso
-				children = append(children, layout.Rigid(func(gtx C) D {
-					return layout.Inset{Left: 2, Right: 2}.Layout(gtx, func(gtx C) D {
-						return a.iconBtnOn(gtx, &a.arrowBtn, gArrow, arrow, tip("Select objects", actArrow), true)
-					})
-				}))
-			}
-		}
-		children = append(children, layout.Rigid(vsep), layout.Rigid(a.styleButton), layout.Rigid(a.favRow))
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-	})
+	}
+	if chosen >= 0 {
+		x, _ := a.slideTo(gtx, &a.tools, chosen*slot+gtx.Dp(dockGap()), bsz)
+		r := image.Rect(x, 0, x+bsz, bsz)
+		paint.FillShape(gtx.Ops, cAccent, dockShape(gtx, r))
+	}
+	var children []layout.FlexChild
+	for _, it := range items {
+		children = append(children, layout.Rigid(func(gtx C) D {
+			return layout.Inset{Left: dockGap(), Right: dockGap()}.Layout(gtx, func(gtx C) D {
+				return a.dockBtn(gtx, it.click, it.g, it.active, it.tip, it.tool)
+			})
+		}))
+	}
+	children = append(children, layout.Rigid(dockSep), layout.Rigid(a.styleButton), layout.Rigid(a.favRow))
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
 
 // zoomBar is the zoom window's buttons, on the top edge of its panel.
@@ -511,14 +506,14 @@ func (a *App) styleButton(gtx C) D {
 	}
 	col.A = 0xff
 	return a.styleBtn.Layout(gtx, func(gtx C) D {
-		sz := gtx.Dp(36)
+		sz := gtx.Dp(dockSize())
 		r := image.Rectangle{Max: image.Pt(sz, sz)}
 		bg := cSurface2
 		if a.showStyle {
 			bg = cBorder
 		}
-		paint.FillShape(gtx.Ops, bg, clip.UniformRRect(r, gtx.Dp(9)).Op(gtx.Ops))
-		d := int(clamp(float32(gtx.Dp(6))+w*float32(gtx.Dp(2.2)), float32(gtx.Dp(6)), float32(gtx.Dp(22))))
+		paint.FillShape(gtx.Ops, bg, dockShape(gtx, r))
+		d := int(clamp(float32(gtx.Dp(5))+w*float32(gtx.Dp(2)), float32(gtx.Dp(5)), float32(sz-gtx.Dp(10))))
 		c := image.Rect((sz-d)/2, (sz-d)/2, (sz+d)/2, (sz+d)/2)
 		paint.FillShape(gtx.Ops, cBorder, clip.Ellipse(c.Inset(-1)).Op(gtx.Ops))
 		paint.FillShape(gtx.Ops, col, clip.Ellipse(c).Op(gtx.Ops))
@@ -900,10 +895,25 @@ func (a *App) selectionBar(gtx C) {
 		return
 	}
 	a.floatBar(gtx, r, func(gtx C) D {
-		ch := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selDelete, gDelete, false, "Delete  Del") }),
-			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selDup, gCopy, false, tip("Duplicate", actDuplicate)) }),
+		var ch []layout.FlexChild
+		if ok, header := a.cv.TableSelected(); ok { // a table: rows, columns, header
+			chip := func(c *widget.Clickable, label string, on bool) layout.FlexChild {
+				return layout.Rigid(func(gtx C) D {
+					return layout.Inset{Top: 6}.Layout(gtx, func(gtx C) D { return a.chip(gtx, c, label, on) })
+				})
+			}
+			ch = append(ch, chip(&a.tblAddRow, "+ Row", false), chip(&a.tblAddCol, "+ Column", false),
+				chip(&a.tblDelRow, "− Row", false), chip(&a.tblDelCol, "− Column", false),
+				chip(&a.tblHeader, "Header", header), layout.Rigid(vsep))
 		}
+		if a.cv.SelectionAttr(plot.SpecAttr) != "" { // a graph: change its formulas
+			ch = append(ch, layout.Rigid(func(gtx C) D {
+				return layout.Inset{Top: 6}.Layout(gtx, func(gtx C) D { return a.chip(gtx, &a.graphUI.edit, "Edit graph", true) })
+			}), layout.Rigid(vsep))
+		}
+		ch = append(ch,
+			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selDelete, gDelete, false, "Delete  Del") }),
+			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selDup, gCopy, false, tip("Duplicate", actDuplicate)) }))
 		if a.cv.CanCrop() {
 			ch = append(ch, layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selCrop, gCrop, false, "Crop image") }))
 		}
@@ -984,17 +994,82 @@ func (a *App) zoomPill(gtx C) D {
 			}),
 			layout.Rigid(vsep),
 			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.zoomOut, gZoomOut, false, "Zoom out  "+kb(kSC, "-").label()) }),
-			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Left: 2, Right: 2}.Layout(gtx, func(gtx C) D {
-					return a.text(gtx, fmt.Sprintf("%d%%", int(a.cv.Zoom*100+0.5)), cText, 13)
-				})
-			}),
+			layout.Rigid(a.zoomPercentBtn),
 			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.zoomIn, gZoomIn, false, "Zoom in  "+kb(kSC, "+").label()) }),
 			layout.Rigid(func(gtx C) D {
 				return a.iconBtn(gtx, &a.fit, gFit, false, tip("Fit width", actFitWidth)+" · "+kb(kSC, "0").label())
 			}),
 		)
 	})
+}
+
+func (a *App) zoomPercentBtn(gtx C) D {
+	d := a.zoomMenuBtn.Layout(gtx, func(gtx C) D {
+		m := recordWidget(gtx, func(gtx C) D {
+			return layout.Inset{Top: 4, Bottom: 4, Left: 6, Right: 6}.Layout(gtx, func(gtx C) D {
+				return a.text(gtx, fmt.Sprintf("%d%%", int(a.cv.Zoom*100+0.5)), cText, 13)
+			})
+		})
+		if a.zoomMenuBtn.Hovered() || a.zoomMenuOpen {
+			paint.FillShape(gtx.Ops, cSurface2, clip.UniformRRect(image.Rectangle{Max: m.dims.Size}, gtx.Dp(6)).Op(gtx.Ops))
+		}
+		m.call.Add(gtx.Ops)
+		return m.dims
+	})
+	if a.zoomMenuBtn.Hovered() && !a.zoomMenuOpen {
+		a.tooltip(gtx, "Zoom options", image.Pt(d.Size.X/2, d.Size.Y+gtx.Dp(6)))
+	}
+	if !a.zoomMenuOpen {
+		return d
+	}
+	macro := op.Record(gtx.Ops)
+	big := image.Rect(-gtx.Dp(4000), -gtx.Dp(4000), gtx.Dp(4000), gtx.Dp(4000))
+	area := clip.Rect(big).Push(gtx.Ops)
+	a.zoomMenuAway.Layout(gtx, func(gtx C) D { return D{Size: big.Max} })
+	area.Pop()
+
+	hasSel := a.cv.HasSelection()
+	lg := gtx
+	lg.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(200), gtx.Dp(240))}
+	list := recordWidget(lg, func(gtx C) D {
+		return layout.UniformInset(4).Layout(gtx, func(gtx C) D {
+			row := func(c *widget.Clickable, label string, enabled bool) layout.FlexChild {
+				return layout.Rigid(func(gtx C) D {
+					return c.Layout(gtx, func(gtx C) D {
+						gtx.Constraints.Min.X = gtx.Dp(156)
+						m := recordWidget(gtx, func(gtx C) D {
+							return layout.Inset{Top: 7, Bottom: 7, Left: 12, Right: 12}.Layout(gtx, func(gtx C) D {
+								col := cText
+								if !enabled {
+									col = cMuted
+								}
+								return a.text(gtx, label, col, 13)
+							})
+						})
+						if enabled && c.Hovered() {
+							paint.FillShape(gtx.Ops, cSurface2, clip.UniformRRect(image.Rectangle{Max: m.dims.Size}, gtx.Dp(6)).Op(gtx.Ops))
+						}
+						m.call.Add(gtx.Ops)
+						return m.dims
+					})
+				})
+			}
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				row(&a.zoomSelBtn, "Zoom to selection", hasSel),
+				row(&a.zoomFitBtn, "Zoom to fit", true),
+				row(&a.zoomResetBtn, "Reset Zoom", true),
+			)
+		})
+	})
+	t := offset(gtx, (d.Size.X-list.dims.Size.X)/2, -list.dims.Size.Y-gtx.Dp(8))
+	r := image.Rectangle{Max: list.dims.Size}
+	paint.FillShape(gtx.Ops, cShadow, clip.UniformRRect(r.Add(image.Pt(0, gtx.Dp(3))), gtx.Dp(10)).Op(gtx.Ops))
+	paint.FillShape(gtx.Ops, cSurface, clip.UniformRRect(r, gtx.Dp(10)).Op(gtx.Ops))
+	paint.FillShape(gtx.Ops, cBorder, clip.Stroke{Path: clip.UniformRRect(r, gtx.Dp(10)).Path(gtx.Ops), Width: 1}.Op())
+	list.call.Add(gtx.Ops)
+	t.Pop()
+	op.Defer(gtx.Ops, macro.Stop())
+	return d
 }
 
 // ---- pages panel ----
@@ -1542,6 +1617,13 @@ func (a *App) formatBar(gtx C) D {
 	ch := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Top: 6, Left: 4}.Layout(gtx, a.fontRow(&a.fmtFont, &a.fmtBold, &a.fmtItalic))
+		}),
+		layout.Rigid(vsep),
+		layout.Rigid(func(gtx C) D {
+			return a.iconBtn(gtx, &a.fmtList, gBullets, false, "Bullet list  (- at a line's start)")
+		}),
+		layout.Rigid(func(gtx C) D {
+			return a.iconBtn(gtx, &a.fmtTask, gTasks, false, "Checklist  ([ ] at a line's start; tap a box to tick it)")
 		}),
 		layout.Rigid(vsep),
 		layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.fmtSmaller, gZoomOut, false, "Smaller") }),

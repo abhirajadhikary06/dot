@@ -167,6 +167,8 @@ var paletteSettings = []paletteSetting{
 	{"Writing", "Eraser removes", "", "eraser whole strokes partial"},
 	{"Writing", "Pen pointer", "", "cursor dot crosshair system mouse"},
 	{"Writing", "Keep buttons in view", "", "hide corners always show"},
+	{"Writing", "Liquid tool bar", "", "toolbar tool bar dock morphing morph melt circle compact normal classic hide"},
+	{"Writing", "Customise tool bar", "", "customize toolbar reorder order hide tools rearrange arrange"},
 	{"Notifications", "Badges and levels", "", "achievements pop-ups popups"},
 	{"Notifications", "Focus mode reminder", "", "hint"},
 	{"Your data", "Back up notebooks", "", "backup zip export all"},
@@ -211,6 +213,11 @@ var paletteWords = map[action]string{
 	actFind:        "search",
 	actPages:       "thumbnails overview",
 	actSetup:       "paper background size template",
+	actGraph:       "plot function equation maths math chart curve sin cos parabola axes formula",
+	actTable:       "grid rows columns cells spreadsheet",
+	actRuler:       "straight line measure length cm mm straightedge geometry",
+	actSetSquare:   "triangle 45 degrees right angle geometry straight line",
+	actProtractor:  "angle degrees measure geometry arc circle",
 	actAnnotate:    "pdf",
 }
 

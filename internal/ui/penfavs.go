@@ -84,7 +84,7 @@ func (a *App) favRow(gtx C) D {
 	var ch []layout.FlexChild
 	for i, f := range a.cfg.PenFavs {
 		ch = append(ch, layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 2, Right: 2}.Layout(gtx, func(gtx C) D { return a.favButton(gtx, i, f, writing && f == cur) })
+			return layout.Inset{Left: dockGap(), Right: dockGap()}.Layout(gtx, func(gtx C) D { return a.favButton(gtx, i, f, writing && f == cur) })
 		}))
 	}
 	if writing && len(a.cfg.PenFavs) < maxFavs {
@@ -93,14 +93,14 @@ func (a *App) favRow(gtx C) D {
 			tip = "Save this pen as a favourite: it stays here, one click away"
 		}
 		ch = append(ch, layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 2}.Layout(gtx, func(gtx C) D { return a.iconBtn(gtx, &a.favAdd, gStar, false, tip) })
+			return layout.Inset{Left: dockGap()}.Layout(gtx, func(gtx C) D { return a.dockBtn(gtx, &a.favAdd, gStar, false, tip, false) })
 		}))
 	}
 	if len(ch) == 0 {
 		a.favRowW = 0
 		return D{}
 	}
-	ch = append([]layout.FlexChild{layout.Rigid(vsep)}, ch...)
+	ch = append([]layout.FlexChild{layout.Rigid(dockSep)}, ch...)
 	d := layout.Flex{Alignment: layout.Middle}.Layout(gtx, ch...)
 	a.favRowW = d.Size.X
 	return d
@@ -109,7 +109,7 @@ func (a *App) favRow(gtx C) D {
 // favButton draws favourite i: a short stroke in its colour, thickness
 // and pen type; hovering shows its key and a × to remove it.
 func (a *App) favButton(gtx C, i int, f settings.PenFav, active bool) D {
-	sz := gtx.Dp(36)
+	sz := gtx.Dp(dockSize())
 	d := a.favBtns[i].Layout(gtx, func(gtx C) D {
 		r := image.Rectangle{Max: image.Pt(sz, sz)}
 		// A little sheet of paper, so any ink (even black) shows on it.
@@ -117,10 +117,17 @@ func (a *App) favButton(gtx C, i int, f settings.PenFav, active bool) D {
 		if !a.favBtns[i].Hovered() && !active {
 			paper = color.NRGBA{0xdc, 0xdc, 0xe3, 0xff}
 		}
-		tile := r.Inset(gtx.Dp(3))
-		paint.FillShape(gtx.Ops, paper, clip.UniformRRect(tile, gtx.Dp(7)).Op(gtx.Ops))
+		tile := r.Inset(gtx.Dp(2))
+		ring := clip.Ellipse(r.Inset(1)).Path(gtx.Ops)
+		if plainDock { // the normal bar's little sheets of paper
+			tile = r.Inset(gtx.Dp(3))
+			paint.FillShape(gtx.Ops, paper, clip.UniformRRect(tile, gtx.Dp(7)).Op(gtx.Ops))
+			ring = clip.UniformRRect(r.Inset(1), gtx.Dp(9)).Path(gtx.Ops)
+		} else {
+			paint.FillShape(gtx.Ops, paper, clip.Ellipse(tile).Op(gtx.Ops))
+		}
 		if active {
-			paint.FillShape(gtx.Ops, cAccent, clip.Stroke{Path: clip.UniformRRect(r.Inset(1), gtx.Dp(9)).Path(gtx.Ops), Width: float32(gtx.Dp(2))}.Op())
+			paint.FillShape(gtx.Ops, cAccent, clip.Stroke{Path: ring, Width: float32(gtx.Dp(2))}.Op())
 		}
 		col := color.NRGBA{f.Color[0], f.Color[1], f.Color[2], 0xff}
 		if f.Highlighter {
