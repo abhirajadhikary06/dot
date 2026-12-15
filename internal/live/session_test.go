@@ -226,6 +226,9 @@ func TestRoomRests(t *testing.T) {
 	}
 	now = now.Add(9 * time.Minute)
 	s.Send(Msg{T: "cursor", Page: "p1"}) // moving the pointer isn't writing
+	if s.Resting() || !s.needsServer() {
+		t.Fatal("9 quiet minutes, and the room already rested")
+	}
 	now = now.Add(2 * time.Minute)
 	if s.needsServer() || !s.Resting() {
 		t.Fatal("11 quiet minutes, and the room still asks the server")

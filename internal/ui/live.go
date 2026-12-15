@@ -68,16 +68,16 @@ type liveState struct {
 	host  string             // a guest's: the host's first name
 	dir   string             // a guest's: where the received files are
 
-	on                          bool // the panel is open
-	btn, close, start, end, own widget.Clickable
-	leave                       widget.Clickable // host: leave, the others carry on
+	on                           bool // the panel is open
+	btn, close, start, end, own  widget.Clickable
+	leave                        widget.Clickable // host: leave, the others carry on
 	signIn, copy, copyLink, join widget.Clickable
-	code                        widget.Editor // a room's code, to join
-	list                        widget.List
-	allWrite                    widget.Bool
-	peerWrites                  map[string]*widget.Bool
-	err                         string
-	busy                        string // "" or what's being done: "Starting the room…"
+	code                         widget.Editor // a room's code, to join
+	list                         widget.List
+	allWrite                     widget.Bool
+	peerWrites                   map[string]*widget.Bool
+	err                          string
+	busy                         string // "" or what's being done: "Starting the room…"
 
 	// Home: Create room, Join room, and the dialog to type a code in.
 	create, joinRoom, joinGo, joinNo widget.Clickable
@@ -452,6 +452,9 @@ func (a *App) joinRoom(code string) {
 		return
 	}
 	code = strings.TrimSpace(code)
+	if parsed, ok := live.ParseRoomLink(code); ok {
+		code = parsed
+	}
 	if code == "" {
 		s.err = "Type the room's code."
 		return

@@ -47,19 +47,19 @@ type Session struct {
 	sig signaler
 	ice []webrtc.ICEServer
 
-	mu       sync.Mutex
-	links    map[string]*link // person ID → their link
-	people   []Person         // the host first
-	invited  map[string]bool  // host: lower-case emails of those who came with the code
-	code     string           // the room's code
-	active   time.Time        // when anyone last changed the notebook
-	resting  bool             // host: no one has, for a while, so the server isn't asked
-	in       []Msg            // received, for the UI goroutine
-	notes    []string         // things to tell the user
-	cursors  map[string]Msg   // person ID → where their pointer is
-	starving []string         // host: people waiting for the notebook
-	state    string           // "connecting", "live", "ended"
-	why      string           // why it ended
+	mu              sync.Mutex
+	links           map[string]*link // person ID → their link
+	people          []Person         // the host first
+	invited         map[string]bool  // host: lower-case emails of those who came with the code
+	code            string           // the room's code
+	active          time.Time        // when anyone last changed the notebook
+	resting         bool             // host: no one has, for a while, so the server isn't asked
+	in              []Msg            // received, for the UI goroutine
+	notes           []string         // things to tell the user
+	cursors         map[string]Msg   // person ID → where their pointer is
+	starving        []string         // host: people waiting for the notebook
+	state           string           // "connecting", "live", "ended"
+	why             string           // why it ended
 	colors          int
 	defaultReadOnly bool
 	sent            []sentMsg // what this computer sent lately (see Recent)
@@ -295,7 +295,12 @@ func (s *Session) needsServer() bool {
 		return false
 	case clock().Sub(s.active) > restAfter:
 		s.resting = true
-		s.note("No one has written for %d minutes: the room rests, and dot!'s server isn't asked anything. You carry on; it opens to new people again when anyone writes", int(restAfter/time.Minute))
+		mins := max(1, int(restAfter/time.Minute))
+		unit := "minutes"
+		if mins == 1 {
+			unit = "minute"
+		}
+		s.note("No one has written for %d %s: the room rests, and dot!'s server isn't asked anything. You carry on; it opens to new people again when anyone writes", mins, unit)
 		go s.wake()
 		return false
 	}

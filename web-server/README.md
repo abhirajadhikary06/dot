@@ -49,6 +49,9 @@ Sessions last 90 days from last use (`SESSION_DAYS`).
 | `GOOGLE_CLIENT_IDS` | OAuth client ID(s) whose tokens are accepted, comma-separated; the first is the desktop app's |
 | `GOOGLE_CLIENT_SECRET` | that client's secret; only needed for code sign-in |
 | `SESSION_DAYS` | optional, default 90 |
+| `TURN_URLS` | optional, comma-separated `turn:`/`turns:` URLs for live rooms across strict NATs |
+| `TURN_USERNAME` | optional, TURN username |
+| `TURN_CREDENTIAL` | optional, TURN credential |
 | `PORT` | set by Render; 8080 locally |
 
 ## Setting up

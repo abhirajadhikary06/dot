@@ -363,7 +363,11 @@ type iceServer struct {
 // liveICE: GET /live/ice: the STUN and TURN servers to use. TURN is set
 // with TURN_URLS (comma-separated), TURN_USERNAME and TURN_CREDENTIAL.
 func (s *Server) liveICE(c *gin.Context) {
-	out := []iceServer{{URLs: []string{"stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"}}}
+	out := []iceServer{{URLs: []string{
+		"stun:stun.l.google.com:19302",
+		"stun:stun1.l.google.com:19302",
+		"stun:stun.cloudflare.com:3478",
+	}}}
 	if urls := strings.TrimSpace(os.Getenv("TURN_URLS")); urls != "" {
 		var list []string
 		for u := range strings.SplitSeq(urls, ",") {

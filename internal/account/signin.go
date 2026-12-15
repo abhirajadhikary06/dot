@@ -118,8 +118,8 @@ func SignIn(ctx context.Context, open func(url string)) (User, error) {
 	var s Session
 	cctx, ccancel := context.WithTimeout(ctx, 60*time.Second) // a sleeping server takes a moment to wake
 	defer ccancel()
-	if _, _, err := call(cctx, http.MethodPost, "/auth/google", "",
-		map[string]string{"code": res.code, "code_verifier": verifier, "redirect_uri": redirect}, &s, ""); err != nil {
+	if _, _, err := callWith(cctx, liveClient, http.MethodPost, "/auth/google", "",
+		map[string]string{"code": res.code, "code_verifier": verifier, "redirect_uri": redirect}, &s); err != nil {
 		return User{}, fmt.Errorf("couldn't finish signing in: %w", err)
 	}
 	if s.Token == "" {

@@ -6,6 +6,10 @@ import (
 	"time"
 )
 
+// liveClient is for opening, joining, and signaling live rooms; waking a
+// sleeping server can take up to a minute (see slowStart).
+var liveClient = &http.Client{Timeout: 95 * time.Second}
+
 // waitClient is for requests the server holds until something happens
 // (live sessions' inbox, up to 25 s).
 var waitClient = &http.Client{Timeout: 45 * time.Second}
@@ -18,7 +22,7 @@ func Call(ctx context.Context, method, path string, body, out any) error {
 	if !ok {
 		return ErrSignedOut
 	}
-	_, _, err := call(ctx, method, path, s.Token, body, out, "")
+	_, _, err := callWith(ctx, liveClient, method, path, s.Token, body, out)
 	return err
 }
 
