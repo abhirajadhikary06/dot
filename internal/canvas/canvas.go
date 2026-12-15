@@ -164,6 +164,8 @@ type Canvas struct {
 	SnapShapes bool
 	// SpacePan is set while the space bar is held: drag pans.
 	SpacePan bool
+	// ReadOnly blocks drawing/editing on the canvas (view-only live guests).
+	ReadOnly bool
 	// PenCrosshair shows the system's crosshair (+) for the pen and
 	// highlighter instead of the pen dot.
 	PenCrosshair bool
@@ -832,7 +834,7 @@ func (c *Canvas) cursor() pointer.Cursor {
 		return pointer.CursorGrabbing
 	case c.gesture == gNone && c.hovering && c.overAddButton(c.hover):
 		return pointer.CursorPointer
-	case c.SpacePan || c.Tool == Hand:
+	case c.ReadOnly || c.SpacePan || c.Tool == Hand:
 		return pointer.CursorGrab
 	case c.Tool == Eraser: // drawn by the canvas
 		return pointer.CursorNone
@@ -1105,12 +1107,12 @@ func (c *Canvas) handleEvents(gtx layout.Context) {
 			// Fingers, the secondary/middle buttons, space and the hand
 			// tool pan; the pen/primary button uses the active tool.
 			c.zooming, c.scrolling = false, false
-			if c.overAddButton(e.Position) && c.OnAddPage != nil {
+			if !c.ReadOnly && c.overAddButton(e.Position) && c.OnAddPage != nil {
 				c.gesture, c.gPage = gNone, nil
 				c.OnAddPage()
 				continue
 			}
-			if e.Source == pointer.Touch && !c.fingerWrites() || c.SpacePan || c.Tool == Hand ||
+			if c.ReadOnly || e.Source == pointer.Touch && !c.fingerWrites() || c.SpacePan || c.Tool == Hand ||
 				e.Buttons.Contain(pointer.ButtonSecondary) || e.Buttons.Contain(pointer.ButtonTertiary) {
 				c.gesture, c.panLast = gPan, e.Position
 				continue

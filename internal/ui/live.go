@@ -74,6 +74,8 @@ type liveState struct {
 	signIn, copy, join          widget.Clickable
 	code                        widget.Editor // a room's code, to join
 	list                        widget.List
+	allWrite                    widget.Bool
+	peerWrites                  map[string]*widget.Bool
 	err                         string
 	busy                        string // "" or what's being done: "Starting the room…"
 
@@ -142,7 +144,12 @@ func (a *App) liveFrame(gtx C) {
 	s := &a.liveUI
 	sess := s.s
 	if sess == nil {
+		a.cv.ReadOnly = false
 		return
+	}
+	a.cv.ReadOnly = !sess.CanWrite()
+	if a.cv.ReadOnly && a.cv.Editing() {
+		a.cv.FinishText()
 	}
 	if s.doc != nil && a.doc != s.doc { // another notebook opened: the others carry on
 		sess.Leave()
@@ -191,6 +198,7 @@ func (a *App) liveFrame(gtx C) {
 	a.sendCursor(gtx)
 	if st, why := sess.State(); st == live.Ended {
 		s.s, s.tr, s.doc = nil, nil, nil
+		a.cv.ReadOnly = false
 		if a.liveGuest() {
 			a.guestDone(sentence(why))
 		} else if why != "" {
@@ -633,6 +641,18 @@ func (a *App) livePanel(gtx C) D {
 		if s.s.Hosting() && s.s.Resting() {
 			parts = append(parts, words("Resting: no one has written for 10 minutes, so dot!'s server isn't being asked anything. You carry on as usual; new people can join again as soon as anyone writes.", cMuted), gap(12))
 		}
+		if s.s.Hosting() {
+			parts = append(parts, func(gtx C) D {
+				s.allWrite.Value = s.s.AllWritable()
+				d := a.toggle(gtx, &s.allWrite, "Everyone can write")
+				if s.allWrite.Update(gtx) {
+					s.s.SetAllWritable(s.allWrite.Value)
+				}
+				return d
+			}, gap(8))
+		} else if !s.s.CanWrite() {
+			parts = append(parts, words("View only: the host has turned off editing for you.", cMuted), gap(8))
+		}
 		parts = append(parts, a.peopleList(s.s.People())...)
 		parts = append(parts, gap(8), rule, gap(12))
 		if s.s.Hosting() {
@@ -702,7 +722,21 @@ func (a *App) livePanel(gtx C) D {
 func (a *App) peopleList(people []live.Person) []layout.Widget {
 	var out []layout.Widget
 	me, _ := a.liveMe()
+	s := &a.liveUI
+	hosting := s.s != nil && s.s.Hosting()
+	if hosting && s.peerWrites == nil {
+		s.peerWrites = map[string]*widget.Bool{}
+	}
 	for _, p := range people {
+		p := p
+		var toggle *widget.Bool
+		if hosting && !p.Host && p.ID != "" {
+			toggle = s.peerWrites[p.ID]
+			if toggle == nil {
+				toggle = &widget.Bool{}
+				s.peerWrites[p.ID] = toggle
+			}
+		}
 		out = append(out, func(gtx C) D {
 			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
@@ -719,6 +753,8 @@ func (a *App) peopleList(people []live.Person) []layout.Widget {
 						sub := map[string]string{"invited": "Invited", "joining": "Joining…", "here": "Here", "left": "Left"}[p.State]
 						if p.Host {
 							sub = "Host · " + sub
+						} else if p.ReadOnly {
+							sub = "View only · " + sub
 						}
 						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 							layout.Rigid(func(gtx C) D {
@@ -727,6 +763,17 @@ func (a *App) peopleList(people []live.Person) []layout.Widget {
 								return l.Layout(gtx)
 							}),
 							layout.Rigid(func(gtx C) D { return a.text(gtx, sub, cMuted, 11.5) }))
+					}),
+					layout.Rigid(func(gtx C) D {
+						if toggle == nil {
+							return D{}
+						}
+						toggle.Value = !p.ReadOnly
+						d := a.onOff(gtx, toggle, p.First()+" can write")
+						if toggle.Update(gtx) {
+							s.s.SetWritable(p.ID, toggle.Value)
+						}
+						return d
 					}))
 			})
 		})

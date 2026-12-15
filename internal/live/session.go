@@ -60,8 +60,9 @@ type Session struct {
 	starving []string         // host: people waiting for the notebook
 	state    string           // "connecting", "live", "ended"
 	why      string           // why it ended
-	colors   int
-	sent     []sentMsg // what this computer sent lately (see Recent)
+	colors          int
+	defaultReadOnly bool
+	sent            []sentMsg // what this computer sent lately (see Recent)
 }
 
 type sentMsg struct {
@@ -90,6 +91,61 @@ func (s *Session) Host() Person {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.host
+}
+
+// CanWrite reports whether this participant is allowed to edit the notebook.
+func (s *Session) CanWrite() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.hosting || !s.Me.ReadOnly
+}
+
+// AllWritable reports whether newly joining and existing participants default to writable.
+func (s *Session) AllWritable() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.defaultReadOnly
+}
+
+// SetWritable toggles whether a specific participant (by ID) can write (host only).
+func (s *Session) SetWritable(personID string, canWrite bool) {
+	s.mu.Lock()
+	if !s.hosting {
+		s.mu.Unlock()
+		return
+	}
+	for i := range s.people {
+		if s.people[i].ID == personID && !s.people[i].Host {
+			s.people[i].ReadOnly = !canWrite
+		}
+	}
+	if l := s.links[personID]; l != nil {
+		l.who.ReadOnly = !canWrite
+	}
+	s.mu.Unlock()
+	s.sharePeople()
+	s.wake()
+}
+
+// SetAllWritable toggles whether all non-host participants can write (host only).
+func (s *Session) SetAllWritable(canWrite bool) {
+	s.mu.Lock()
+	if !s.hosting {
+		s.mu.Unlock()
+		return
+	}
+	s.defaultReadOnly = !canWrite
+	for i := range s.people {
+		if !s.people[i].Host {
+			s.people[i].ReadOnly = !canWrite
+		}
+	}
+	for _, l := range s.links {
+		l.who.ReadOnly = !canWrite
+	}
+	s.mu.Unlock()
+	s.sharePeople()
+	s.wake()
 }
 
 // Recent are the edits this computer sent in the last few seconds: after
@@ -399,7 +455,7 @@ func (s *Session) signal(sg Signal) {
 func (s *Session) setPerson(p Person, state string) {
 	for i, q := range s.people {
 		if q.ID == p.ID && p.ID != "" || strings.EqualFold(q.Email, p.Email) {
-			p.Color, p.Host = q.Color, q.Host
+			p.Color, p.Host, p.ReadOnly = q.Color, q.Host, q.ReadOnly
 			if p.Color < 0 && state == "here" {
 				s.colors++
 				p.Color = s.colors
@@ -410,6 +466,9 @@ func (s *Session) setPerson(p Person, state string) {
 		}
 	}
 	p.State, p.Color = state, -1
+	if !p.Host {
+		p.ReadOnly = s.defaultReadOnly
+	}
 	if state == "here" {
 		s.colors++
 		p.Color = s.colors
@@ -498,8 +557,14 @@ func (s *Session) received(l *link, b []byte) {
 			if m.Who != nil {
 				who := l.who
 				who.Name, who.Avatar = m.Who.Name, m.Who.Avatar
-				l.who = who
 				s.setPerson(who, "here")
+				for _, p := range s.people {
+					if p.ID == who.ID {
+						who.ReadOnly = p.ReadOnly
+						break
+					}
+				}
+				l.who = who
 				if !m.Stay { // not someone coming back after the host changed
 					s.note("%s joined", who.First())
 				}
@@ -513,6 +578,11 @@ func (s *Session) received(l *link, b []byte) {
 			return // only the host sends those
 		case "cursor":
 			s.cursors[m.From] = m
+		case "op", "page", "pages", "asset":
+			if l.who.ReadOnly {
+				return
+			}
+			s.in = append(s.in, m)
 		default:
 			s.in = append(s.in, m)
 		}
@@ -528,6 +598,7 @@ func (s *Session) received(l *link, b []byte) {
 			present[p.ID] = true
 			if p.ID == s.Me.ID {
 				s.Me.Color = s.people[i].Color
+				s.Me.ReadOnly = s.people[i].ReadOnly
 			}
 		}
 		for id := range s.cursors {
@@ -620,10 +691,11 @@ func (s *Session) moveOn() {
 	}
 	next := &rest[0]
 	next.Host = true
+	next.ReadOnly = false
 	s.people, s.host = rest, *next
 	delete(s.cursors, old.ID)
 	if next.ID == s.Me.ID { // me
-		s.hosting, s.Me.Host = true, true
+		s.hosting, s.Me.Host, s.Me.ReadOnly = true, true, false
 		s.invited = map[string]bool{}
 		for i, p := range s.people {
 			s.colors = max(s.colors, p.Color)

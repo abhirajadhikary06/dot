@@ -8,9 +8,10 @@ type Person struct {
 	Name   string `json:"name"`
 	Email  string `json:"email"`
 	Avatar string `json:"avatar_url,omitempty"`
-	Color  int    `json:"color"`           // which of Colors marks them
-	State  string `json:"state,omitempty"` // invited, joining, here, left
-	Host   bool   `json:"host,omitempty"`
+	Color    int    `json:"color"`           // which of Colors marks them
+	State    string `json:"state,omitempty"` // invited, joining, here, left
+	Host     bool   `json:"host,omitempty"`
+	ReadOnly bool   `json:"read_only,omitempty"`
 }
 
 // Colors mark each person's cursor and picture: easy to tell apart on
