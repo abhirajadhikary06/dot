@@ -8,13 +8,75 @@ on:
     branches:
       - main
       - release/windows-macos-android
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+      - "web-server/**"
+      - "LICENSE"
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+      - "web-server/**"
+      - "LICENSE"
 
 jobs:
+  # ── Detect which OS builds are affected by the changed files ────────────────
+  changes:
+    runs-on: ubuntu-22.04
+    outputs:
+      windows: ${{ steps.filter.outputs.windows }}
+      linux: ${{ steps.filter.outputs.linux }}
+      macos: ${{ steps.filter.outputs.macos }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+            HEAD="${{ github.sha }}"
+          fi
+          win=false
+          lin=false
+          mac=false
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! FILES=$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null); then
+            win=true; lin=true; mac=true
+          else
+            while IFS= read -r f; do
+              [ -z "$f" ] && continue
+              case "$f" in
+                docs/*|*.md|web-server/*|android_mobile/*|android_tab/*|LICENSE|*_android.go)
+                  ;;
+                *_windows.go|scripts/build-windows.sh|packaging/windows/*)
+                  win=true
+                  ;;
+                *_darwin.go|scripts/package-macos.sh|packaging/macos/*|assets/AppIcon.icns)
+                  mac=true
+                  ;;
+                *_linux.go|scripts/build-linux*|packaging/linux/*)
+                  lin=true
+                  ;;
+                cmd/dot/*|internal/*|third_party/*|assets/*|tools/*|go.mod|go.sum|.github/workflows/build-test.yml)
+                  win=true; lin=true; mac=true
+                  ;;
+              esac
+            done <<< "$FILES"
+          fi
+          echo "windows=$win" >> "$GITHUB_OUTPUT"
+          echo "linux=$lin" >> "$GITHUB_OUTPUT"
+          echo "macos=$mac" >> "$GITHUB_OUTPUT"
+
   # ── Windows build smoke test ────────────────────────────────────────────────
   windows:
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +99,8 @@ jobs:
 
   # ── Linux build smoke test ──────────────────────────────────────────────────
   linux:
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -59,6 +123,8 @@ jobs:
 
   # ── macOS build smoke test ──────────────────────────────────────────────────
   macos:
+    needs: changes
+    if: needs.changes.outputs.macos == 'true'
     strategy:
       matrix:
         include:
