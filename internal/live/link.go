@@ -3,6 +3,7 @@ package live
 import (
 	"errors"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pion/webrtc/v4"
@@ -37,6 +38,7 @@ type link struct {
 	pending bool // host: their notebook is being made; edits wait in held
 	held    [][]byte
 	retired bool // replaced or given up on: its ending means nothing
+	opened  atomic.Bool
 
 	out  chan []byte
 	low  chan struct{}
@@ -64,6 +66,7 @@ func (l *link) attach(dc *webrtc.DataChannel) {
 		}
 	})
 	dc.OnOpen(func() {
+		l.opened.Store(true)
 		go l.write()
 		if l.onOpen != nil {
 			l.onOpen(l)
@@ -162,7 +165,7 @@ func gathered(pc *webrtc.PeerConnection) (string, error) {
 	done := webrtc.GatheringCompletePromise(pc)
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second): // send what there is
+	case <-time.After(3 * time.Second): // send what there is
 	}
 	d := pc.LocalDescription()
 	if d == nil {

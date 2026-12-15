@@ -71,7 +71,7 @@ type liveState struct {
 	on                          bool // the panel is open
 	btn, close, start, end, own widget.Clickable
 	leave                       widget.Clickable // host: leave, the others carry on
-	signIn, copy, join          widget.Clickable
+	signIn, copy, copyLink, join widget.Clickable
 	code                        widget.Editor // a room's code, to join
 	list                        widget.List
 	allWrite                    widget.Bool
@@ -189,7 +189,9 @@ func (a *App) liveFrame(gtx C) {
 			s.tr.Assets.Share(a.doc)
 			go func() { // a notebook with PDFs takes a moment to pack
 				var buf bytes.Buffer
-				document.SaveDott(&buf, snap, nil)
+				if err := document.SaveDott(&buf, snap, nil); err != nil {
+					return
+				}
 				sess.Admit(ids, live.Msg{T: "snapshot", Data: buf.Bytes(), Hashes: hashes, Title: title})
 			}()
 		}
@@ -474,7 +476,7 @@ func (a *App) joinRoom(code string) {
 				return
 			}
 			sess.SetWake(a.redraw)
-			s.s, s.doc, s.dialog = sess, nil, false // the notebook comes when connected
+			s.s, s.doc, s.dialog, s.on = sess, nil, false, true // the notebook comes when connected
 			s.code.SetText("")
 			a.notify("Connecting to " + sess.Host().First() + "…")
 		}
@@ -529,6 +531,11 @@ func (a *App) liveClicks(gtx C) {
 	if s.copy.Clicked(gtx) && s.s != nil {
 		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(s.s.Code()))})
 		a.notify("Code copied · send it to your friends")
+	}
+	if s.copyLink.Clicked(gtx) && s.s != nil {
+		url := live.RoomURL(s.s.Code())
+		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(url))})
+		a.notify("Link copied · " + url)
 	}
 	if s.end.Clicked(gtx) {
 		a.endLive(true)
@@ -909,8 +916,13 @@ func (a *App) codeCard(gtx C) layout.Widget {
 							layout.Rigid(func(gtx C) D { return a.flatButton(gtx, &s.copy, gCopy, "Copy", true) }))
 					}),
 					layout.Rigid(func(gtx C) D {
-						return layout.Inset{Top: 4}.Layout(gtx, func(gtx C) D {
-							return a.text(gtx, "Send it to your friends any way you like. In dot!, they choose Join room on Home and type it.", cMuted, 11.5)
+						return layout.Inset{Top: 8}.Layout(gtx, func(gtx C) D {
+							return a.flatButton(gtx, &s.copyLink, gLink, "Copy short link", false)
+						})
+					}),
+					layout.Rigid(func(gtx C) D {
+						return layout.Inset{Top: 6}.Layout(gtx, func(gtx C) D {
+							return a.text(gtx, "Share the code or link: clicking the link opens dot! and joins the room.", cMuted, 11.5)
 						})
 					}))
 			})

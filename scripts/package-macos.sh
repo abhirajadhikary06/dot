@@ -39,6 +39,16 @@ for arch in $targets; do
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSDownloadsFolderUsageDescription</key><string>After an update, dot! moves its old installer from Downloads to the Trash.</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key><string>local.dot.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>dot</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
 PLIST

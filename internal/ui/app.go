@@ -43,6 +43,7 @@ import (
 	"dot/internal/export"
 	"dot/internal/ink"
 	"dot/internal/input"
+	"dot/internal/live"
 	"dot/internal/pdf"
 	"dot/internal/settings"
 	"dot/internal/stats"
@@ -580,7 +581,13 @@ func Run(w *app.Window, path string, opts Options) error {
 	}
 	applyTheme(a.cfg.Theme == "light", th)
 
-	if path != "" {
+	if code, ok := live.ParseRoomLink(path); ok {
+		a.home = true
+		a.scanNotes()
+		a.liveUI.dialog = true
+		a.liveUI.code.SetText(code)
+		a.joinRoom(code)
+	} else if path != "" {
 		// Show the window at once; big notebooks load in the background.
 		if _, err := os.Stat(path); os.IsNotExist(err) {
 			a.path = path // a new notebook at this path
@@ -771,7 +778,13 @@ func (a *App) setDocument(d *document.Document, path string) {
 	a.cv.SetDocument(d)
 	// Match the ink to the paper, as on dark Xournal++ notebooks.
 	a.matchInk(d.Pages[0])
-	if path != "" {
+	if code, ok := live.ParseRoomLink(path); ok {
+		a.home = true
+		a.scanNotes()
+		a.liveUI.dialog = true
+		a.liveUI.code.SetText(code)
+		a.joinRoom(code)
+	} else if path != "" {
 		a.cfg.AddRecent(path)
 		settings.Save(a.collectSettings())
 	}

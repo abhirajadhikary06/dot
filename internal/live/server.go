@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -12,6 +13,58 @@ import (
 
 	"dot/internal/account"
 )
+
+// RoomURL is the short shareable link that opens dot! and joins code.
+func RoomURL(code string) string {
+	if base := account.BaseURL(); base != "" {
+		return base + "/r/" + code
+	}
+	return "dot://r/" + code
+}
+
+// ParseRoomLink extracts a room code (like "K7PQ-3MXA") from a deep link
+// (dot://r/K7PQ-3MXA or https://.../r/K7PQ-3MXA).
+func ParseRoomLink(raw string) (string, bool) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return "", false
+	}
+	var seg string
+	switch strings.ToLower(u.Scheme) {
+	case "dot":
+		p := strings.Trim(u.Path, "/")
+		switch strings.ToLower(u.Host) {
+		case "r", "room":
+			seg = p
+		case "":
+			seg = strings.TrimPrefix(strings.TrimPrefix(p, "r/"), "room/")
+		default:
+			if p == "" {
+				seg = u.Host
+			}
+		}
+	case "http", "https":
+		p := strings.Trim(u.Path, "/")
+		if rest, ok := strings.CutPrefix(p, "r/"); ok {
+			seg = rest
+		} else if rest, ok := strings.CutPrefix(p, "room/"); ok {
+			seg = rest
+		}
+	default:
+		return "", false
+	}
+	const letters = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+	var clean []byte
+	for _, r := range strings.ToUpper(seg) {
+		if strings.ContainsRune(letters, r) {
+			clean = append(clean, byte(r))
+		}
+	}
+	if len(clean) != 8 {
+		return "", false
+	}
+	return string(clean[:4]) + "-" + string(clean[4:]), true
+}
 
 // Server is dot!'s web server, through the signed-in account. dot! only
 // talks to it while in a room: opening or joining one, and while it lasts.

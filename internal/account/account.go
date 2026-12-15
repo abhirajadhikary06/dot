@@ -34,6 +34,9 @@ func serverURL() string {
 	return strings.TrimRight(ServerURL, "/")
 }
 
+// BaseURL is the web server's base URL (or empty if none).
+func BaseURL() string { return serverURL() }
+
 func clientID() string {
 	if v := os.Getenv("DOT_GOOGLE_CLIENT_ID"); v != "" {
 		return v
