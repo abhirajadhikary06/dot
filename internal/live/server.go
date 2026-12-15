@@ -63,7 +63,11 @@ func ICE(ctx context.Context) []webrtc.ICEServer {
 		} `json:"ice_servers"`
 	}
 	if err := account.Call(ctx, http.MethodGet, "/live/ice", nil, &out); err != nil || len(out.Servers) == 0 {
-		return []webrtc.ICEServer{{URLs: []string{"stun:stun.l.google.com:19302"}}}
+		return []webrtc.ICEServer{{URLs: []string{
+			"stun:stun.l.google.com:19302",
+			"stun:stun1.l.google.com:19302",
+			"stun:stun.cloudflare.com:3478",
+		}}}
 	}
 	var ice []webrtc.ICEServer
 	for _, s := range out.Servers {
