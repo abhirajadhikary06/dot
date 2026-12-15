@@ -283,6 +283,7 @@ func (s *Server) liveClaim(c *gin.Context) {
 	h := s.live
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.prune()
 	for _, r := range h.rooms {
 		if r.Room != c.Param("room") {
 			continue
@@ -307,7 +308,7 @@ func (s *Server) liveSignal(c *gin.Context) {
 	var in struct {
 		To, Room, Kind, Data string
 	}
-	if err := c.ShouldBindJSON(&in); err != nil || in.To == "" || in.Kind == "" {
+	if err := c.ShouldBindJSON(&in); err != nil || in.To == "" || in.Room == "" || in.Kind == "" || in.Kind == "knock" {
 		fail(c, http.StatusBadRequest, "send {to, room, kind, data}", nil)
 		return
 	}
@@ -319,6 +320,18 @@ func (s *Server) liveSignal(c *gin.Context) {
 	h := s.live
 	h.mu.Lock()
 	h.prune()
+	var room *liveRoom
+	for _, r := range h.rooms {
+		if r.Room == in.Room {
+			room = r
+			break
+		}
+	}
+	if room == nil || (!room.members[me.ID] && room.Host.ID != me.ID) || (!room.members[in.To] && room.Host.ID != in.To) {
+		h.mu.Unlock()
+		fail(c, http.StatusForbidden, "not in that room", nil)
+		return
+	}
 	h.send(in.To, liveSignal{From: me, Room: in.Room, Kind: in.Kind, Data: in.Data, At: h.now()})
 	h.mu.Unlock()
 	c.Status(http.StatusNoContent)

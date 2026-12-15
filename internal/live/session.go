@@ -168,7 +168,7 @@ func JoinCode(ctx context.Context, me Person, code string, sig signaler, ice []w
 	if rg, ok := sig.(interface{ register(*Session) }); ok {
 		rg.register(s)
 	}
-	s.dial(r.Host, 1, 45*time.Second, "couldn't connect to "+r.Host.First()+". Their network, or yours, may block it")
+	s.dial(r.Host, 3, 15*time.Second, "couldn't connect to "+r.Host.First()+". Their network, or yours, may block it")
 	return s, nil
 }
 
@@ -332,6 +332,9 @@ func (s *Session) offerTo(host Person) (*link, error) {
 	if err != nil {
 		s.mu.Lock()
 		l.retired = true
+		if s.links[host.ID] == l {
+			delete(s.links, host.ID)
+		}
 		s.mu.Unlock()
 		l.close()
 		return nil, err
@@ -358,20 +361,31 @@ func (s *Session) signal(sg Signal) {
 		s.mu.Lock()
 		s.wokeBy()
 		if s.hosting {
-			s.invited[strings.ToLower(sg.From.Email)] = true
+			if sg.From.ID != "" {
+				s.invited["id:"+sg.From.ID] = true
+			}
+			if sg.From.Email != "" {
+				s.invited[strings.ToLower(sg.From.Email)] = true
+			}
 			s.setPerson(sg.From, "joining")
 		}
 		s.mu.Unlock()
 	case "offer":
-		if s.hosting {
+		s.mu.Lock()
+		hosting := s.hosting
+		s.mu.Unlock()
+		if hosting {
 			go s.answer(sg)
 		}
 		return
 	case "answer":
 		s.mu.Lock()
+		hosting := s.hosting
+		hostID := s.host.ID
 		l := s.links[sg.From.ID]
+		retired := l == nil || l.retired
 		s.mu.Unlock()
-		if !s.hosting && l != nil && sg.From.ID == s.host.ID {
+		if !hosting && !retired && sg.From.ID == hostID {
 			// An answer to an earlier try doesn't fit: that try is over anyway.
 			l.pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: sg.Data})
 		}
@@ -406,14 +420,12 @@ func (s *Session) setPerson(p Person, state string) {
 // answer lets an invited person in: the host's half of connecting.
 func (s *Session) answer(sg Signal) {
 	s.mu.Lock()
-	ok := s.invited[strings.ToLower(sg.From.Email)] && s.state != Ended
-	old := s.links[sg.From.ID]
+	invited := (sg.From.ID != "" && s.invited["id:"+sg.From.ID]) ||
+		(sg.From.Email != "" && s.invited[strings.ToLower(sg.From.Email)])
+	ok := invited && s.hosting && s.state != Ended
 	s.mu.Unlock()
 	if !ok {
 		return // not someone who came with the code
-	}
-	if old != nil {
-		old.close() // they're joining again
 	}
 	pc, err := newPC(s.ice)
 	if err != nil {
@@ -422,9 +434,21 @@ func (s *Session) answer(sg Signal) {
 	l := s.newLink(pc, sg.From)
 	pc.OnDataChannel(func(dc *webrtc.DataChannel) { l.attach(dc) })
 	s.mu.Lock()
+	if !s.hosting || s.state == Ended {
+		s.mu.Unlock()
+		pc.Close()
+		return
+	}
+	old := s.links[sg.From.ID]
+	if old != nil {
+		old.retired = true
+	}
 	s.links[sg.From.ID] = l
 	s.setPerson(sg.From, "joining")
 	s.mu.Unlock()
+	if old != nil {
+		old.close() // they're joining again
+	}
 	s.wake()
 	err = pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: sg.Data})
 	var ans webrtc.SessionDescription
@@ -442,6 +466,12 @@ func (s *Session) answer(sg Signal) {
 		err = s.sig.send(context.Background(), sg.From.ID, s.Room, "answer", sdp)
 	}
 	if err != nil {
+		s.mu.Lock()
+		l.retired = true
+		if s.links[sg.From.ID] == l {
+			delete(s.links, sg.From.ID)
+		}
+		s.mu.Unlock()
 		l.close()
 	}
 }
@@ -493,9 +523,16 @@ func (s *Session) received(l *link, b []byte) {
 	switch m.T {
 	case "peers":
 		s.people = m.Peers
+		present := make(map[string]bool, len(s.people))
 		for i, p := range s.people {
+			present[p.ID] = true
 			if p.ID == s.Me.ID {
 				s.Me.Color = s.people[i].Color
+			}
+		}
+		for id := range s.cursors {
+			if !present[id] {
+				delete(s.cursors, id)
 			}
 		}
 	case "cursor":
@@ -771,6 +808,7 @@ func (s *Session) End() {
 		l.send(b)
 		links = append(links, l)
 	}
+	hosting := s.hosting
 	s.state = Ended
 	s.mu.Unlock()
 	unregister(s)
@@ -779,7 +817,7 @@ func (s *Session) End() {
 		for _, l := range links {
 			l.close()
 		}
-		if s.hosting {
+		if hosting {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			s.sig.end(ctx, s.Room)
 			cancel()
@@ -790,11 +828,12 @@ func (s *Session) End() {
 // Leave (host) leaves, but the others carry on with a new host; for a
 // guest it's End.
 func (s *Session) Leave() {
+	s.mu.Lock()
 	if !s.hosting {
+		s.mu.Unlock()
 		s.End()
 		return
 	}
-	s.mu.Lock()
 	if s.state == Ended {
 		s.mu.Unlock()
 		return
