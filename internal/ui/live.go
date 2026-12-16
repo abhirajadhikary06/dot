@@ -76,6 +76,10 @@ type liveState struct {
 	list                         widget.List
 	allWrite                     widget.Bool
 	peerWrites                   map[string]*widget.Bool
+	chatEd                       widget.Editor
+	chatSend                     widget.Clickable
+	chatList                     widget.List
+	chatSeen                     int
 	err                          string
 	busy                         string // "" or what's being done: "Starting the room…"
 
@@ -126,7 +130,7 @@ func (a *App) toggleLive(gtx C) {
 	s := &a.liveUI
 	s.on = !s.on
 	if !s.on {
-		if gtx.Source.Focused(&s.code) {
+		if gtx.Source.Focused(&s.code) || gtx.Source.Focused(&s.chatEd) {
 			gtx.Execute(key.FocusCmd{})
 		}
 		return
@@ -154,6 +158,8 @@ func (a *App) liveFrame(gtx C) {
 	if s.doc != nil && a.doc != s.doc { // another notebook opened: the others carry on
 		sess.Leave()
 		s.s, s.tr, s.doc = nil, nil, nil
+		s.chatEd.SetText("")
+		s.chatSeen = 0
 		a.notify("You left the live session; the others carry on")
 		return
 	}
@@ -200,6 +206,8 @@ func (a *App) liveFrame(gtx C) {
 	a.sendCursor(gtx)
 	if st, why := sess.State(); st == live.Ended {
 		s.s, s.tr, s.doc = nil, nil, nil
+		s.chatEd.SetText("")
+		s.chatSeen = 0
 		a.cv.ReadOnly = false
 		if a.liveGuest() {
 			a.guestDone(sentence(why))
@@ -553,6 +561,28 @@ func (a *App) liveClicks(gtx C) {
 		s.on = false
 		a.openSettings()
 	}
+	if (a.chatSubmitted(gtx) || s.chatSend.Clicked(gtx)) && s.s != nil {
+		if txt := strings.TrimSpace(s.chatEd.Text()); txt != "" {
+			s.s.SendChat(txt)
+			s.chatEd.SetText("")
+			s.chatList.ScrollToEnd = true
+		}
+	}
+}
+
+func (a *App) chatSubmitted(gtx C) bool {
+	s := &a.liveUI
+	s.chatEd.SingleLine, s.chatEd.Submit = true, true
+	done := false
+	for {
+		ev, ok := s.chatEd.Update(gtx)
+		if !ok {
+			return done
+		}
+		if _, ok := ev.(widget.SubmitEvent); ok {
+			done = true
+		}
+	}
 }
 
 // codeSubmitted: Return was pressed in the code field.
@@ -571,26 +601,35 @@ func (a *App) codeSubmitted(gtx C) bool {
 	}
 }
 
-// liveTyping: a code field has the keyboard.
+// liveTyping: a code or chat field has the keyboard.
 func (a *App) liveTyping(gtx C) bool {
-	return (a.liveUI.on || a.liveUI.dialog) && gtx.Source.Focused(&a.liveUI.code)
+	return (a.liveUI.on || a.liveUI.dialog) && (gtx.Source.Focused(&a.liveUI.code) || gtx.Source.Focused(&a.liveUI.chatEd))
 }
 
 // liveButton is the people button among the top-right ones: it shows
-// how many are here while a session is on.
+// how many are here while a session is on, plus an unread chat dot.
 func (a *App) liveButton(gtx C) D {
-	n := 0
+	n, unread := 0, 0
 	if a.liveOn() {
 		for _, p := range a.liveUI.s.People() {
 			if p.State == "here" {
 				n++
 			}
 		}
+		chatLen := len(a.liveUI.s.Chat())
+		if a.liveUI.on {
+			a.liveUI.chatSeen = chatLen
+		} else if chatLen > a.liveUI.chatSeen {
+			unread = chatLen - a.liveUI.chatSeen
+		}
 	}
 	tip := "Live room: work on this notebook together"
 	g := gLive
 	if n > 0 {
 		tip, g = fmt.Sprintf("Live · %d here", n), gPeople
+		if unread > 0 {
+			tip += fmt.Sprintf(" · %d unread", unread)
+		}
 	}
 	d := a.iconBtn(gtx, &a.liveUI.btn, g, a.liveUI.on || n > 0, tip)
 	if n > 1 { // a count in the corner
@@ -601,6 +640,10 @@ func (a *App) liveButton(gtx C) D {
 		gc.Constraints = layout.Exact(r.Size())
 		layout.Center.Layout(gc, func(gtx C) D { return a.text(gtx, fmt.Sprint(n), cWhite, 9.5) })
 		t.Pop()
+	}
+	if unread > 0 { // unread chat indicator dot
+		sz := gtx.Dp(9)
+		paint.FillShape(gtx.Ops, cAccent, clip.Ellipse(image.Rect(0, 0, sz, sz)).Op(gtx.Ops))
 	}
 	return d
 }
@@ -664,7 +707,7 @@ func (a *App) livePanel(gtx C) D {
 			parts = append(parts, words("View only: the host has turned off editing for you.", cMuted), gap(8))
 		}
 		parts = append(parts, a.peopleList(s.s.People())...)
-		parts = append(parts, gap(8), rule, gap(12))
+		parts = append(parts, gap(8), rule, gap(10), a.chatBox(), gap(10), rule, gap(12))
 		if s.s.Hosting() {
 			parts = append(parts,
 				words("If you leave or close dot!, the others carry on: whoever joined first hosts.", cMuted), gap(10),
@@ -1042,4 +1085,72 @@ func (a *App) roomLook() sideLook {
 		return sideLook{on: true, tip: "In a room · code " + a.liveUI.s.Code()}
 	}
 	return sideLook{tip: "Work on a new notebook with friends, live"}
+}
+
+func (a *App) chatBox() layout.Widget {
+	return func(gtx C) D {
+		s := &a.liveUI
+		msgs := s.s.Chat()
+		s.chatList.Axis = layout.Vertical
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx C) D {
+					return a.title(gtx, "CHAT")
+				})
+			}),
+			layout.Rigid(func(gtx C) D {
+				if len(msgs) == 0 {
+					return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D {
+						return a.text(gtx, "No messages yet — cleared when the room ends.", cMuted, 11.5)
+					})
+				}
+				gtx.Constraints.Max.Y = gtx.Dp(180)
+				return material.List(a.th, &s.chatList).Layout(gtx, len(msgs), func(gtx C, i int) D {
+					msg := msgs[i]
+					col := msg.From.ColorOf()
+					return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx C) D {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx C) D {
+								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+									layout.Rigid(func(gtx C) D {
+										sz := gtx.Dp(7)
+										paint.FillShape(gtx.Ops, col, clip.Ellipse(image.Rect(0, 0, sz, sz)).Op(gtx.Ops))
+										return D{Size: image.Pt(sz, sz)}
+									}),
+									layout.Rigid(layout.Spacer{Width: 6}.Layout),
+									layout.Rigid(func(gtx C) D {
+										l := material.Body2(a.th, msg.From.First())
+										l.Color, l.TextSize, l.Font.Weight = cText, unit.Sp(11.5), font.Medium
+										return l.Layout(gtx)
+									}),
+									layout.Rigid(layout.Spacer{Width: 6}.Layout),
+									layout.Rigid(func(gtx C) D {
+										return a.text(gtx, msg.At.Format("15:04"), cMuted, 10.5)
+									}),
+								)
+							}),
+							layout.Rigid(func(gtx C) D {
+								return layout.Inset{Left: 13, Top: 1}.Layout(gtx, func(gtx C) D {
+									return a.text(gtx, msg.Text, cText, 12.5)
+								})
+							}),
+						)
+					})
+				})
+			}),
+			layout.Rigid(func(gtx C) D {
+				return layout.Inset{Top: 6}.Layout(gtx, func(gtx C) D {
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+						layout.Flexed(1, func(gtx C) D {
+							return a.wideFieldLive(gtx, &s.chatEd, "Message…")
+						}),
+						layout.Rigid(layout.Spacer{Width: 6}.Layout),
+						layout.Rigid(func(gtx C) D {
+							return a.flatButton(gtx, &s.chatSend, gSend, "Send", true)
+						}),
+					)
+				})
+			}),
+		)
+	}
 }

@@ -203,6 +203,7 @@ var (
 	gReturn    = iconGlyph(icons.HardwareKeyboardReturn)
 	gMinus     = iconGlyph(icons.ContentRemove)
 	gBack      = iconGlyph(icons.ActionFlipToBack)
+	gSend      = iconGlyph(icons.ContentSend)
 	gBullets   = iconGlyph(icons.EditorFormatListBulleted)
 	gTasks     = iconGlyph(icons.ToggleCheckBox)
 )

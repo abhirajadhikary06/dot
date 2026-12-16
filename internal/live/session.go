@@ -63,6 +63,14 @@ type Session struct {
 	colors          int
 	defaultReadOnly bool
 	sent            []sentMsg // what this computer sent lately (see Recent)
+	chat            []ChatMsg // ephemeral in-session chat, cleared on End/Leave
+}
+
+// ChatMsg is one ephemeral chat message in a live room (never persisted).
+type ChatMsg struct {
+	From Person
+	Text string
+	At   time.Time
 }
 
 type sentMsg struct {
@@ -586,6 +594,14 @@ func (s *Session) received(l *link, b []byte) {
 			return
 		case "snapshot", "peers":
 			return // only the host sends those
+		case "chat":
+			if txt := strings.TrimSpace(m.Text); txt != "" {
+				sender := s.personByID(l.who.ID, l.who)
+				s.appendChat(sender, txt, chatTime(m.At))
+				m.Text = txt
+				s.forward(l, m)
+			}
+			return
 		case "cursor":
 			s.cursors[m.From] = m
 		case "op", "page", "pages", "asset":
@@ -618,6 +634,11 @@ func (s *Session) received(l *link, b []byte) {
 		}
 	case "cursor":
 		s.cursors[m.From] = m
+	case "chat":
+		if txt := strings.TrimSpace(m.Text); txt != "" {
+			sender := s.personByID(m.From, Person{ID: m.From, Name: "Someone"})
+			s.appendChat(sender, txt, chatTime(m.At))
+		}
 	case "bye":
 		if m.Stay { // the host left; the others carry on
 			l.retired = true
@@ -870,6 +891,64 @@ func (s *Session) Cursors() map[string]Msg {
 	return out
 }
 
+const maxChat = 200
+
+func chatTime(sec int64) time.Time {
+	if sec <= 0 {
+		return time.Now()
+	}
+	return time.Unix(sec, 0)
+}
+
+func (s *Session) personByID(id string, fallback Person) Person {
+	for _, p := range s.people {
+		if p.ID == id && id != "" {
+			return p
+		}
+	}
+	return fallback
+}
+
+func (s *Session) appendChat(from Person, text string, at time.Time) {
+	if len(s.chat) >= maxChat {
+		copy(s.chat, s.chat[1:])
+		s.chat = s.chat[:maxChat-1]
+	}
+	s.chat = append(s.chat, ChatMsg{From: from, Text: text, At: at})
+}
+
+// Chat returns a copy of the session's in-memory chat messages.
+func (s *Session) Chat() []ChatMsg {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]ChatMsg, len(s.chat))
+	copy(out, s.chat)
+	return out
+}
+
+// SendChat broadcasts a transient chat message to everyone in the room.
+func (s *Session) SendChat(text string) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return
+	}
+	now := time.Now()
+	s.mu.Lock()
+	if s.state == Ended {
+		s.mu.Unlock()
+		return
+	}
+	s.appendChat(s.Me, text, now)
+	b, _ := json.Marshal(Msg{T: "chat", From: s.Me.ID, Text: text, At: now.Unix()})
+	for _, l := range s.links {
+		if l.ready || !s.hosting {
+			l.send(b)
+		}
+	}
+	s.mu.Unlock()
+	s.wake()
+}
+
 // State is how the session is: Connecting, Live or Ended (and why).
 func (s *Session) State() (string, string) {
 	s.mu.Lock()
@@ -892,6 +971,7 @@ func (s *Session) End() {
 	}
 	hosting := s.hosting
 	s.state = Ended
+	s.chat = nil
 	s.mu.Unlock()
 	unregister(s)
 	go func() {
@@ -927,6 +1007,7 @@ func (s *Session) Leave() {
 		links = append(links, l)
 	}
 	s.state = Ended
+	s.chat = nil
 	s.mu.Unlock()
 	unregister(s)
 	go func() {
@@ -944,6 +1025,7 @@ func (s *Session) end(why string) {
 		return
 	}
 	s.state, s.why = Ended, why
+	s.chat = nil
 	links := make([]*link, 0, len(s.links))
 	for _, l := range s.links {
 		links = append(links, l)
