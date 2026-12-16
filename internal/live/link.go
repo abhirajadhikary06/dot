@@ -14,7 +14,7 @@ import (
 // at most pieceSize; a piece's first byte says whether more follow.
 
 const (
-	pieceSize  = 16 << 10
+	pieceSize  = 64 << 10
 	maxBuffer  = 4 << 20   // queued in the channel before waiting
 	maxMessage = 512 << 20 // a notebook with big PDFs, at most
 	queueLen   = 4096

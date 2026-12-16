@@ -168,12 +168,16 @@ func (a *App) getUpdate(rel update.Release) {
 	a.async(func() func() {
 		var last time.Time
 		err := update.Download(context.Background(), rel, func(done, total int64) {
-			if total <= 0 || time.Since(last) < 100*time.Millisecond {
+			if total <= 0 {
+				return
+			}
+			updates.Lock()
+			if time.Since(last) < 100*time.Millisecond {
+				updates.Unlock()
 				return
 			}
 			last = time.Now()
-			updates.Lock()
-			updates.progress = float32(done) / float32(total)
+			updates.progress = min(1, float32(done)/float32(total))
 			updates.Unlock()
 			a.redraw()
 		})
