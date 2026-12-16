@@ -697,11 +697,10 @@ func (a *App) livePanel(gtx C) D {
 		if s.s.Hosting() {
 			parts = append(parts, func(gtx C) D {
 				s.allWrite.Value = s.s.AllWritable()
-				d := a.toggle(gtx, &s.allWrite, "Everyone can write")
 				if s.allWrite.Update(gtx) {
 					s.s.SetAllWritable(s.allWrite.Value)
 				}
-				return d
+				return a.toggle(gtx, &s.allWrite, "Everyone can write")
 			}, gap(8))
 		} else if !s.s.CanWrite() {
 			parts = append(parts, words("View only: the host has turned off editing for you.", cMuted), gap(8))
@@ -822,11 +821,10 @@ func (a *App) peopleList(people []live.Person) []layout.Widget {
 							return D{}
 						}
 						toggle.Value = !p.ReadOnly
-						d := a.onOff(gtx, toggle, p.First()+" can write")
 						if toggle.Update(gtx) {
 							s.s.SetWritable(p.ID, toggle.Value)
 						}
-						return d
+						return a.onOff(gtx, toggle, p.First()+" can write")
 					}))
 			})
 		})
