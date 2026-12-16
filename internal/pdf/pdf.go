@@ -195,8 +195,9 @@ func Render(path string, page, dpi int) (*image.RGBA, error) {
 // Source says where an output page comes from: page Page (0-based) of the
 // PDF at Path, or (Path == "") the same page of the plain notebook PDF.
 type Source struct {
-	Path string
-	Page int
+	Path   string
+	Page   int
+	Rotate int // extra clockwise rotation in degrees (0, 90, 180, 270)
 }
 
 // Overlay is what gets drawn on top of an original PDF page, in points
@@ -304,8 +305,22 @@ func Merge(w io.Writer, plain []byte, pages []Source, overlays []Overlay) error 
 		if src.Path == "" || i >= len(overlays) {
 			continue
 		}
-		if err := stamp(inst, dst, i, overlays[i]); err != nil {
+		ov := overlays[i]
+		rot := ((src.Rotate % 360) + 360) % 360
+		if rot != 0 {
+			sz, err := inst.FPDF_GetPageSizeByIndexF(&requests.FPDF_GetPageSizeByIndexF{Document: dst, Index: i})
+			if err != nil {
+				return fmt.Errorf("page %d: %w", i+1, err)
+			}
+			ov = unrotateOverlay(ov, sz.Size.Width, sz.Size.Height, rot)
+		}
+		if err := stamp(inst, dst, i, ov); err != nil {
 			return fmt.Errorf("page %d: %w", i+1, err)
+		}
+		if rot != 0 {
+			if err := rotatePageBy(inst, dst, i, rot); err != nil {
+				return fmt.Errorf("page %d: %w", i+1, err)
+			}
 		}
 	}
 	count, err := inst.FPDF_GetPageCount(&requests.FPDF_GetPageCount{Document: dst})
@@ -321,6 +336,83 @@ func Merge(w io.Writer, plain []byte, pages []Source, overlays []Overlay) error 
 
 func pdfColor(c color.NRGBA) structs.FPDF_COLOR {
 	return structs.FPDF_COLOR{R: uint(c.R), G: uint(c.G), B: uint(c.B), A: uint(c.A)}
+}
+
+func rotatePageBy(inst pdfium.Pdfium, doc references.FPDF_DOCUMENT, i, deg int) error {
+	pg, err := inst.FPDF_LoadPage(&requests.FPDF_LoadPage{Document: doc, Index: i})
+	if err != nil {
+		return err
+	}
+	defer inst.FPDF_ClosePage(&requests.FPDF_ClosePage{Page: pg.Page})
+	ref := requests.Page{ByReference: &pg.Page}
+	cur, err := inst.FPDFPage_GetRotation(&requests.FPDFPage_GetRotation{Page: ref})
+	if err != nil {
+		return err
+	}
+	next := enums.FPDF_PAGE_ROTATION((int(cur.PageRotation) + deg/90) % 4)
+	_, err = inst.FPDFPage_SetRotation(&requests.FPDFPage_SetRotation{Page: ref, Rotate: next})
+	return err
+}
+
+func unrotatePoint(x, y, origW, origH float32, rot int) (float32, float32) {
+	switch rot {
+	case 90:
+		return y, origH - x
+	case 180:
+		return origW - x, origH - y
+	case 270:
+		return origW - y, x
+	default:
+		return x, y
+	}
+}
+
+func unrotateOverlay(ov Overlay, origW, origH float32, rot int) Overlay {
+	rad := float32(rot) * math.Pi / 180
+	out := Overlay{
+		Fills:  make([]Fill, len(ov.Fills)),
+		Lines:  make([]Line, len(ov.Lines)),
+		Texts:  make([]Text, len(ov.Texts)),
+		Images: make([]Image, len(ov.Images)),
+	}
+	for i, fl := range ov.Fills {
+		fl.Paths = append([][][2]float32(nil), fl.Paths...)
+		for j, path := range fl.Paths {
+			pts := make([][2]float32, len(path))
+			for k, p := range path {
+				x, y := unrotatePoint(p[0], p[1], origW, origH, rot)
+				pts[k] = [2]float32{x, y}
+			}
+			fl.Paths[j] = pts
+		}
+		out.Fills[i] = fl
+	}
+	for i, ln := range ov.Lines {
+		pts := make([][2]float32, len(ln.Points))
+		for k, p := range ln.Points {
+			x, y := unrotatePoint(p[0], p[1], origW, origH, rot)
+			pts[k] = [2]float32{x, y}
+		}
+		ln.Points = pts
+		out.Lines[i] = ln
+	}
+	for i, t := range ov.Texts {
+		dx, dy := t.X-t.Centre[0], t.Y-t.Centre[1]
+		cx, cy := unrotatePoint(t.Centre[0], t.Centre[1], origW, origH, rot)
+		t.Centre = [2]float32{cx, cy}
+		t.X, t.Y = cx+dx, cy+dy
+		t.Rot -= rad
+		out.Texts[i] = t
+	}
+	for i, im := range ov.Images {
+		b := im.Box
+		hw, hh := (b[2]-b[0])/2, (b[3]-b[1])/2
+		cx, cy := unrotatePoint((b[0]+b[2])/2, (b[1]+b[3])/2, origW, origH, rot)
+		im.Box = [4]float32{cx - hw, cy - hh, cx + hw, cy + hh}
+		im.Rot -= rad
+		out.Images[i] = im
+	}
+	return out
 }
 
 // stamp draws ov onto page i of doc.

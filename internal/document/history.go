@@ -225,6 +225,15 @@ func movePage(d *Document, from, to int) {
 	d.Pages = append(d.Pages[:to], append([]*Page{p}, d.Pages[to:]...)...)
 }
 
+// SetPages replaces the document's page slice (used for multi-page
+// reorder, duplicate, and delete) in one undo step.
+type SetPages struct {
+	Old, New []*Page
+}
+
+func (c *SetPages) Apply(d *Document)  { d.Pages = append([]*Page(nil), c.New...) }
+func (c *SetPages) Revert(d *Document) { d.Pages = append([]*Page(nil), c.Old...) }
+
 // touch records an edit.
 func (d *Document) touch() {
 	d.Dirty = true

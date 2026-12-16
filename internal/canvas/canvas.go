@@ -628,7 +628,7 @@ func (c *Canvas) syncPage(p *document.Page) *pageCache {
 // bgKey identifies what the paper looks like.
 func bgKey(p *document.Page) string {
 	b := p.Background
-	return fmt.Sprint(p.Width, p.Height, b.Type, b.Style, b.Color, b.PDFPath, b.PDFPage, b.ImagePath, b.Soften)
+	return fmt.Sprint(p.Width, p.Height, b.Type, b.Style, b.Color, b.PDFPath, b.PDFPage, b.ImagePath, b.Soften, b.Rotate)
 }
 
 func (c *Canvas) recordChunk(items []document.Item, lod float32) *inkChunk {

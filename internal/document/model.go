@@ -187,6 +187,9 @@ type Background struct {
 	// Soften (0–0.9) lays the paper colour over it so ink stays readable.
 	ImagePath string
 	Soften    float32
+	// Rotate is the extra clockwise rotation (0, 90, 180, 270 degrees)
+	// applied to a PDF or pixmap background when the page is rotated.
+	Rotate int
 	// Raw keeps the original attributes. Non-solid backgrounds (PDF,
 	// pixmap) are written back from Raw unchanged.
 	Raw []xml.Attr

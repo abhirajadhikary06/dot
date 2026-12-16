@@ -37,6 +37,7 @@ const (
 	actBack        action = "back"
 	actLock        action = "lock"
 	actLink        action = "link"
+	actEval        action = "evaluate"
 	actSelect      action = "toolSelect"
 	actArrow       action = "toolObjects"
 	actPen         action = "toolPen"
@@ -94,6 +95,7 @@ const (
 	actExportPNG  action = "exportPNG"
 	actMenu       action = "menu"
 	actPages      action = "pagesPanel"
+	actPageGrid   action = "pageGrid"
 	actSetup      action = "pageSetup"
 	actStickers   action = "stickers"
 	actSplit      action = "splitView"
@@ -102,6 +104,7 @@ const (
 	actRuler      action = "ruler"
 	actSetSquare  action = "setSquare"
 	actProtractor action = "protractor"
+	actCalc       action = "calculator"
 )
 
 // scope is where a shortcut works.
@@ -194,6 +197,7 @@ var actionDefs = []actionDef{
 	{actBack, "Edit", "Send to back", kb(kSC, "[")},
 	{actLock, "Edit", "Lock in place", kb(kSC|kShift, "L")},
 	{actLink, "Edit", "Link…", kb(kSC, "K")},
+	{actEval, "Edit", "Evaluate math or units in text", kb(kSC|key.ModAlt, "=")},
 	{actCrop, "Edit", "Crop the selected image", kb(kShift, "C")},
 	{actUnlockAll, "Edit", "Unlock all on the page", kb(kSC|kShift, "U")},
 
@@ -210,6 +214,7 @@ var actionDefs = []actionDef{
 	{actRuler, "Tools", "Ruler: show · put away", kb(kShift, "R")},
 	{actSetSquare, "Tools", "Set square: show · put away", kb(kShift, "T")},
 	{actProtractor, "Tools", "Protractor: show · put away", kb(kShift, "A")},
+	{actCalc, "Tools", "Scientific calculator", kb(kShift, "M")},
 	{actEyedropper, "Tools", "Eyedropper", kb(0, "I")},
 	{actThinner, "Tools", "Thinner", kb(0, "[")},
 	{actThicker, "Tools", "Thicker", kb(0, "]")},
@@ -225,6 +230,7 @@ var actionDefs = []actionDef{
 	{actFirstPage, "Pages", "First page", kb(0, key.NameHome)},
 	{actLastPage, "Pages", "Last page", kb(0, key.NameEnd)},
 	{actPages, "Pages", "Pages panel", kb(kShift, "P")},
+	{actPageGrid, "Pages", "Page grid (sorter)", kb(kShift, "O")},
 	{actSetup, "Pages", "Page setup", kb(kShift, "S")},
 
 	{actInsImage, "Insert & export", "Insert an image…", kb(kSC|kShift, "I")},

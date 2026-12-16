@@ -22,14 +22,15 @@ import (
 
 // menuState is what the menus depend on.
 type menuState struct {
-	home, light, focus, split bool
-	page                      string // of Home
+	home, light, focus, split, grid bool
+	page                            string // of Home
 	busy                      bool   // a dialog or the tour is up
 	typing                    bool   // in a text field
 	sel, undo, redo           bool
 	tool                      canvas.Tool
 	arrow                     bool
 	instrument                canvas.InstrumentKind
+	calc                      bool
 	recent                    []string
 	newer                     string // a version to update to
 }
@@ -118,9 +119,9 @@ func (m *menuWindow) note(gtx C, a *App) {
 }
 
 func (a *App) menuState(gtx C) menuState {
-	st := menuState{home: a.home, light: lightTheme, focus: a.focus, page: a.homePage(), busy: a.menuBusy(),
+	st := menuState{home: a.home, light: lightTheme, focus: a.focus, grid: a.pageGrid.on, page: a.homePage(), busy: a.menuBusy(),
 		typing: a.focusedEditor(gtx) != nil, sel: a.cv.HasSelection(), undo: a.hist.CanUndo(), redo: a.hist.CanRedo(),
-		tool: a.cv.Tool, arrow: a.arrowSel, instrument: a.cv.Instrument(), recent: slices.Clone(a.cfg.Recent)}
+		tool: a.cv.Tool, arrow: a.arrowSel, instrument: a.cv.Instrument(), calc: a.calcUI.on, recent: slices.Clone(a.cfg.Recent)}
 	if rel, ok := newerRelease(); ok {
 		st.newer = rel.Version
 	}
@@ -139,6 +140,7 @@ func (a *App) focusedEditor(gtx C) *widget.Editor {
 	h := &a.homeUI
 	eds := []*widget.Editor{&h.search, &h.renameEd, &h.tagEdit.ed, &a.findUI.field, &a.linkUI.field, &a.customW, &a.customH,
 		&a.exportUI.from, &a.exportUI.to, &a.exportUI.header, &a.statsUI.confirmEd}
+	eds = append(eds, a.calcUI.editors()...)
 	for _, p := range []*colorPicker{a.penPicker, a.paperPicker, a.fillPicker} {
 		if p != nil {
 			eds = append(eds, &p.hex)
@@ -232,7 +234,7 @@ func menus(st menuState, native bool) []menubar.Menu {
 		tick(free(act("Leaderboard", actGoBoard), false), onHome("leaderboard")), sep,
 		fixed("zoomIn", "Zoom In", kb(kSC, "="), st.home), fixed("zoomOut", "Zoom Out", kb(kSC, "-"), st.home),
 		fixed("zoomFit", "Fit Width", kb(kSC, "0"), st.home), sep,
-		act("Pages", actPages), act("Page Setup", actSetup), act("Zoom Writing Window", actZoomWin),
+		act("Pages", actPages), tick(act("Page Grid", actPageGrid), st.grid), act("Page Setup", actSetup), act("Zoom Writing Window", actZoomWin),
 		tick(act("Split View", actSplit), st.split), tick(act("Focus Mode", actFocus), st.focus), sep, act(theme, actTheme)}
 	if native {
 		view = append(view, mac(menubar.FullScreen, "Full Screen", binding{}))
@@ -255,7 +257,8 @@ func menus(st menuState, native bool) []menubar.Menu {
 	tools = append(tools, sep,
 		tick(act("Ruler", actRuler), !st.home && st.instrument == canvas.Ruler),
 		tick(act("Set Square", actSetSquare), !st.home && st.instrument == canvas.SetSquare),
-		tick(act("Protractor", actProtractor), !st.home && st.instrument == canvas.Protractor))
+		tick(act("Protractor", actProtractor), !st.home && st.instrument == canvas.Protractor),
+		tick(act("Scientific Calculator", actCalc), !st.home && st.calc))
 	tools = append(tools, sep, act("Colour and Thickness", actStyle), act("Next Pen Type", actNextPen), act("Eyedropper", actEyedropper),
 		act("Thinner", actThinner), act("Thicker", actThicker), act("Save Pen as a Favourite", actSaveFav))
 

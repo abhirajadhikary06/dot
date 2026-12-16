@@ -27,7 +27,7 @@ import (
 // favourite pens stay at the end.
 
 // dockIDs are the tool bar's tools, in their first order.
-var dockIDs = []string{"lasso", "objects", "pen", "highlighter", "eraser", "shapes", "fill", "text", "laser", "pan", "instruments"}
+var dockIDs = []string{"lasso", "objects", "pen", "highlighter", "eraser", "shapes", "fill", "text", "laser", "pan", "instruments", "calculator"}
 
 type dockItem struct {
 	id, name string
@@ -69,9 +69,12 @@ func (a *App) dockItem(id string) dockItem {
 		return tool(7, "Laser pointer", gLaser, actLaser)
 	case "pan":
 		return tool(8, "Pan", gHand, actHand)
+	case "instruments":
+		return dockItem{id: "instruments", name: "Ruler · set square · protractor", click: &a.instBar.btn, g: gInstruments,
+			tip: "Ruler · set square · protractor", active: a.cv.Instrument() != canvas.NoInstrument || a.instBar.open}
 	}
-	return dockItem{id: "instruments", name: "Ruler · set square · protractor", click: &a.instBar.btn, g: gInstruments,
-		tip: "Ruler · set square · protractor", active: a.cv.Instrument() != canvas.NoInstrument || a.instBar.open}
+	return dockItem{id: "calculator", name: "Scientific calculator", click: &a.calcUI.dockBtn, g: gCalculator,
+		tip: tip("Scientific calculator", actCalc), active: a.calcUI.on}
 }
 
 // dockOrder is every tool's id in the order the settings keep (any the

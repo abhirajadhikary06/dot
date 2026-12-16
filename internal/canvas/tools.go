@@ -1321,6 +1321,11 @@ func (c *Canvas) layoutEditor(gtx layout.Context) {
 				c.nextCell(e.Modifiers.Contain(key.ModShift))
 				return
 			}
+			if !e.Modifiers.Contain(key.ModShift) {
+				if _, hasEq, ok := c.PreviewEval(); ok && hasEq && c.ApplyEval() {
+					return
+				}
+			}
 			continue
 		}
 		c.commitText()

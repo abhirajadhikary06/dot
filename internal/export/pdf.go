@@ -184,11 +184,24 @@ func (pw *pdfWriter) pageContent(p *document.Page, res *resources) []byte {
 	}
 	if bg := p.Background; bg.Type == "pixmap" && bg.ImagePath != "" {
 		if img, err := canvas.LoadBackgroundImage(bg.ImagePath); err == nil {
+			origW, origH := p.Width, p.Height
+			if bg.Rotate%180 != 0 {
+				origW, origH = p.Height, p.Width
+			}
 			// Cover the page (as on screen), clipped to it, then soften.
-			x, y, dw, dh := canvas.CoverRect(img.Bounds().Dx(), img.Bounds().Dy(), p.Width, p.Height)
+			x, y, dw, dh := canvas.CoverRect(img.Bounds().Dx(), img.Bounds().Dy(), origW, origH)
 			name := pw.imageXObject(img, res, dw, dh)
-			fmt.Fprintf(&b, "q 0 0 %s %s re W n %s 0 0 %s %s %s cm /%s Do Q\n",
-				f(p.Width), f(p.Height), f(dw), f(-dh), f(x), f(y+dh), name)
+			fmt.Fprintf(&b, "q 0 0 %s %s re W n ", f(p.Width), f(p.Height))
+			switch ((bg.Rotate % 360) + 360) % 360 {
+			case 90:
+				fmt.Fprintf(&b, "0 1 -1 0 %s 0 cm ", f(p.Width))
+			case 180:
+				fmt.Fprintf(&b, "-1 0 0 -1 %s %s cm ", f(p.Width), f(p.Height))
+			case 270:
+				fmt.Fprintf(&b, "0 -1 1 0 0 %s cm ", f(p.Height))
+			}
+			fmt.Fprintf(&b, "%s 0 0 %s %s %s cm /%s Do Q\n",
+				f(dw), f(-dh), f(x), f(y+dh), name)
 		}
 		if bg.Soften > 0 {
 			alphaState(&b, uint8(min(0.95, bg.Soften)*255), res)

@@ -81,8 +81,10 @@ func drawImageBackground(ops *op.Ops, p *document.Page) {
 	b := p.Background
 	e := bgFor(b.ImagePath)
 	if !e.failed && e.size.X > 0 {
-		x, y, dw, dh := CoverRect(e.size.X, e.size.Y, p.Width, p.Height)
-		t := op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(dw/float32(e.size.X), dh/float32(e.size.Y))).Offset(f32.Pt(x, y))).Push(ops)
+		origW, origH, rotTr := bgRotateTransform(p.Width, p.Height, b.Rotate)
+		x, y, dw, dh := CoverRect(e.size.X, e.size.Y, origW, origH)
+		imgTr := f32.AffineId().Scale(f32.Point{}, f32.Pt(dw/float32(e.size.X), dh/float32(e.size.Y))).Offset(f32.Pt(x, y))
+		t := op.Affine(rotTr.Mul(imgTr)).Push(ops)
 		img := e.op
 		img.Filter = paint.FilterLinear
 		img.Add(ops)

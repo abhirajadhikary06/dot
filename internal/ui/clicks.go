@@ -101,6 +101,9 @@ func (a *App) toolActive(t canvas.Tool) bool {
 // handleClicks applies every button press for this frame before layout.
 func (a *App) handleClicks(gtx C) {
 	a.instClicks(gtx)
+	if a.calcUI.dockBtn.Clicked(gtx) {
+		a.toggleCalc(gtx)
+	}
 	a.morphClicks(gtx)
 	cv := a.cv
 	for i := range a.tools {
@@ -143,6 +146,9 @@ func (a *App) handleClicks(gtx C) {
 	}
 	if a.pagesBtn.Clicked(gtx) {
 		a.showPages = !a.showPages
+	}
+	if a.gridBtn.Clicked(gtx) || a.pageNumBtn.Clicked(gtx) {
+		a.togglePageGrid()
 	}
 	if a.setupBtn.Clicked(gtx) {
 		a.showSetup = !a.showSetup
@@ -318,6 +324,9 @@ func (a *App) handleClicks(gtx C) {
 	if a.fmtTask.Clicked(gtx) {
 		cv.FormatText("task")
 	}
+	if a.fmtEval.Clicked(gtx) {
+		cv.ApplyEval()
+	}
 	if a.fmtSmaller.Clicked(gtx) {
 		size = max(6, size-2)
 		restyle()
@@ -389,6 +398,9 @@ func (a *App) handleClicks(gtx C) {
 	// clicks nobody has handled yet.
 	if a.graphUI.edit.Clicked(gtx) && !a.graphUI.on {
 		a.openGraphDialog(gtx)
+	}
+	if a.selEval.Clicked(gtx) {
+		cv.EvalSelection()
 	}
 	for _, b := range []struct {
 		c interface {

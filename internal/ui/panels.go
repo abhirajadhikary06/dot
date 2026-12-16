@@ -911,6 +911,17 @@ func (a *App) selectionBar(gtx C) {
 				return layout.Inset{Top: 6}.Layout(gtx, func(gtx C) D { return a.chip(gtx, &a.graphUI.edit, "Edit graph", true) })
 			}), layout.Rigid(vsep))
 		}
+		if label, ok := a.cv.SelectionEval(); ok { // a text box with math or units
+			ch = append(ch, layout.Rigid(func(gtx C) D {
+				return layout.Inset{Top: 6}.Layout(gtx, func(gtx C) D {
+					d := a.chip(gtx, &a.selEval, label, true)
+					if a.selEval.Hovered() {
+						a.tooltip(gtx, tip("Evaluate expression", actEval), image.Pt(d.Size.X/2, d.Size.Y+gtx.Dp(4)))
+					}
+					return d
+				})
+			}), layout.Rigid(vsep))
+		}
 		ch = append(ch,
 			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selDelete, gDelete, false, "Delete  Del") }),
 			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selDup, gCopy, false, tip("Duplicate", actDuplicate)) }))
@@ -972,8 +983,18 @@ func (a *App) pageNav(gtx C) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.pagePrev, gUp, false, "Previous page  PgUp") }),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: 4, Right: 4}.Layout(gtx, func(gtx C) D {
-				return a.text(gtx, fmt.Sprintf("%d / %d", a.cv.Current()+1, len(a.doc.Pages)), cText, 13)
+			return a.pageNumBtn.Layout(gtx, func(gtx C) D {
+				m := recordWidget(gtx, func(gtx C) D {
+					return layout.Inset{Top: 4, Bottom: 4, Left: 6, Right: 6}.Layout(gtx, func(gtx C) D {
+						return a.text(gtx, fmt.Sprintf("%d / %d", a.cv.Current()+1, len(a.doc.Pages)), cText, 13)
+					})
+				})
+				if a.pageNumBtn.Hovered() {
+					paint.FillShape(gtx.Ops, cSurface2, clip.UniformRRect(image.Rectangle{Max: m.dims.Size}, gtx.Dp(7)).Op(gtx.Ops))
+					a.tooltip(gtx, tip("Page grid", actPageGrid), image.Pt(m.dims.Size.X/2, -gtx.Dp(26)))
+				}
+				m.call.Add(gtx.Ops)
+				return m.dims
 			})
 		}),
 		layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.pageNext, gDown, false, "Next page  PgDn") }),
@@ -1094,6 +1115,7 @@ func (a *App) pagesPanel(gtx C) D {
 			return layout.Inset{Top: 6, Left: 14, Right: 6, Bottom: 2}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Flexed(1, func(gtx C) D { return a.title(gtx, fmt.Sprintf("PAGES · %d", len(a.doc.Pages))) }),
+					layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.gridBtn, gGrid, a.pageGrid.on, tip("Page grid", actPageGrid)) }),
 					layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.addPage, gAdd, false, "Add page") }),
 					layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.closePages, gClose, false, "Close") }),
 				)
@@ -1635,6 +1657,24 @@ func (a *App) formatBar(gtx C) D {
 		i, c := i, c
 		ch = append(ch, layout.Rigid(func(gtx C) D {
 			return layout.Inset{Top: 6, Left: 2}.Layout(gtx, func(gtx C) D { return a.swatch(gtx, &a.fmtColors[i], c, c == col) })
+		}))
+	}
+	if res, hasEq, ok := a.cv.PreviewEval(); ok {
+		ch = append(ch, layout.Rigid(vsep), layout.Rigid(func(gtx C) D {
+			return layout.Inset{Top: 6}.Layout(gtx, func(gtx C) D {
+				d := a.chip(gtx, &a.fmtEval, "= "+res, true)
+				if a.fmtEval.Hovered() {
+					hint := "Insert = " + res
+					if hasEq {
+						hint = "Insert " + res + "  Tab"
+					}
+					if k := keyLabel(actEval); k != "" {
+						hint += " · " + k
+					}
+					a.tooltip(gtx, hint, image.Pt(d.Size.X/2, d.Size.Y+gtx.Dp(4)))
+				}
+				return d
+			})
 		}))
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, ch...)

@@ -34,7 +34,7 @@ func FinalPDFQuality(w io.Writer, d *document.Document, q Quality) error {
 			if b.PDFPath == "" {
 				return fmt.Errorf("page %d is missing its original PDF", i+1)
 			}
-			sources = append(sources, pdf.Source{Path: b.PDFPath, Page: b.PDFPage})
+			sources = append(sources, pdf.Source{Path: b.PDFPath, Page: b.PDFPage, Rotate: b.Rotate})
 			overlays = append(overlays, overlay(p, q, &metrics))
 			hasPDF = true
 		} else {

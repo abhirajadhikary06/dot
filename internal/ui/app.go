@@ -414,6 +414,7 @@ type App struct {
 	focusV                                              float32           // how much focus mode's corner buttons show
 	focusT, splitAt                                     time.Time         // and when the split view opened
 	pageDrag                                            pageDrag          // a page thumbnail being dragged (pagedrag.go)
+	pageGrid                                            pageGridState     // full-window multi-page sorter grid (pagedrag.go, pagegrid.go)
 	slides                                              map[any]slide
 	signCancel                                          context.CancelFunc // set while waiting for a Google sign-in
 	pops                                                []stats.Badge      // badges sliding in, oldest first
@@ -456,6 +457,7 @@ type App struct {
 	zoomBtn                                widget.Clickable
 	linkUI                                 linkState
 	graphUI                                graphState   // Insert › Graph (graphdlg.go)
+	calcUI                                 calcState    // Floating scientific calculator (calculator.go)
 	instBar                                instBarState // the ruler · set square · protractor button (instbar.go)
 	barUI                                  barState     // Customise tool bar (custombar.go)
 	morph                                  dockMorph    // the tool bar melting into a circle while you write (dockmorph.go)
@@ -507,7 +509,8 @@ type App struct {
 	selCrop, cropDone, cropCancel                                    widget.Clickable
 	panelFont, fmtFont                                               fontDrop
 	boldBtn, italicBtn, fmtBold, fmtItalic, fmtSmaller, fmtBigger    widget.Clickable
-	fmtList, fmtTask                                                 widget.Clickable // the text's lists
+	fmtList, fmtTask, fmtEval                                        widget.Clickable // the text's lists & inline evaluator
+	selEval                                                          widget.Clickable // evaluate selected text box
 	tblAddRow, tblAddCol, tblDelRow, tblDelCol, tblHeader            widget.Clickable // a selected table's bar
 	fmtColors                                                        [6]widget.Clickable
 	recent                                                           [8]widget.Clickable
@@ -532,6 +535,7 @@ type App struct {
 	zoomMenuBtn, zoomSelBtn, zoomFitBtn, zoomResetBtn, zoomMenuAway  widget.Clickable
 	zoomMenuOpen                                                     bool
 	pagePrev, pageNext, addPage                                      widget.Clickable
+	gridBtn, pageNumBtn                                              widget.Clickable
 	pageUp, pageDown, pageDup, pageDel                               widget.Clickable
 	paperStyles                                                      [5]widget.Clickable
 	paperSizes                                                       [5]widget.Clickable
@@ -769,6 +773,7 @@ func (a *App) notify(msg string) {
 
 func (a *App) setDocument(d *document.Document, path string) {
 	a.graphUI.on = false
+	a.pageGrid.reset()
 	a.resetExport()
 	a.dropFind()
 	a.doc, a.path = d, path
@@ -1624,7 +1629,10 @@ func (a *App) layout(gtx C) {
 	drainBlocker(gtx)
 	a.trackPointer(gtx)
 	paint.Fill(gtx.Ops, canvas.DeskColor)
-	a.canvasArea(gtx)
+	if !a.pageGrid.on {
+		a.canvasArea(gtx)
+	}
+	a.pageGridView(gtx)
 	// A pass-through layer over everything sees where the pointer is
 	// (to reveal corner controls) without taking clicks from anything.
 	pass := pointer.PassOp{}.Push(gtx.Ops)
@@ -1646,6 +1654,7 @@ func (a *App) layout(gtx C) {
 	a.linkDialog(gtx)
 	a.graphDialog(gtx)
 	a.barPanel(gtx)
+	a.calcDialog(gtx)
 	a.palette(gtx)
 }
 
@@ -1710,6 +1719,7 @@ func (a *App) typing(gtx C) bool {
 		gtx.Source.Focused(&a.fillPicker.hex) || gtx.Source.Focused(&a.homeUI.search) ||
 		gtx.Source.Focused(&a.homeUI.renameEd) || gtx.Source.Focused(&a.homeUI.tagEdit.ed) || gtx.Source.Focused(&a.exportUI.from) ||
 		gtx.Source.Focused(&a.exportUI.to) || gtx.Source.Focused(&a.linkUI.field) || a.graphTyping(gtx) ||
+		(a.calcUI.focusedEditor(gtx) != nil) ||
 		gtx.Source.Focused(&a.exportUI.header) || gtx.Source.Focused(&a.statsUI.confirmEd) ||
 		a.findUI.on && gtx.Source.Focused(&a.findUI.field) || a.paletteUI.on || a.searchingShortcuts(gtx) || a.liveTyping(gtx)
 }
@@ -1748,9 +1758,9 @@ func (a *App) handleKeys(gtx C) {
 	// Key events go to whoever asks first, and this runs before the text
 	// fields lay out: leave editing keys to a focused field.
 	if !typing {
-		if a.home {
+		if a.home || a.pageGrid.on {
 			for _, n := range []key.Name{key.NameLeftArrow, key.NameRightArrow, key.NameUpArrow, key.NameDownArrow} {
-				filters = append(filters, key.Filter{Name: n})
+				filters = append(filters, key.Filter{Optional: key.ModShift, Name: n})
 			}
 		}
 		filters = append(filters,
@@ -1867,6 +1877,11 @@ func (a *App) handleKeys(gtx C) {
 			a.toggleLive(gtx)
 			continue
 		}
+		// The full-window Page Grid takes notebook keys while open.
+		if a.pageGrid.on && !a.home {
+			a.pageGridKey(gtx, e, act)
+			continue
+		}
 		// While typing, only shortcuts with ⌘ (Ctrl) act: plain keys are text.
 		if act != "" && !cmd && a.typing(gtx) {
 			act = ""
@@ -1917,6 +1932,10 @@ func (a *App) handleKeys(gtx C) {
 			a.cv.FinishText()
 			continue
 		}
+		if e.Name == key.NameEscape && a.calcUI.focusedEditor(gtx) != nil {
+			a.calcUI.on = false
+			continue
+		}
 		if act != "" {
 			a.runAction(gtx, act)
 			continue
@@ -1958,6 +1977,8 @@ func (a *App) handleKeys(gtx C) {
 			} else if a.showMenu || a.showHelp || a.showStyle {
 				a.showMenu, a.showStyle = false, false
 				a.closeShortcuts()
+			} else if a.calcUI.on {
+				a.calcUI.on = false
 			} else {
 				a.cv.ClearSelection()
 			}
@@ -1989,6 +2010,8 @@ func (a *App) runAction(gtx C, act action) {
 		a.cv.ShowInstrument(canvas.SetSquare)
 	case actProtractor:
 		a.cv.ShowInstrument(canvas.Protractor)
+	case actCalc:
+		a.toggleCalc(gtx)
 	case actGraph:
 		a.openGraphDialog(gtx)
 	case actTable:
@@ -2040,6 +2063,8 @@ func (a *App) runAction(gtx C, act action) {
 		a.cv.Ungroup()
 	case actLink:
 		a.openLinkDialog(gtx)
+	case actEval:
+		a.runEval()
 	case actLock:
 		a.cv.LockSelection()
 	case actFront:
@@ -2098,6 +2123,8 @@ func (a *App) runAction(gtx C, act action) {
 		if !a.isPane { // the right side has no such button
 			a.splitBtn.Click()
 		}
+	case actPageGrid:
+		a.togglePageGrid()
 	}
 	// What a button on the page does.
 	if c, ok := map[action]*widget.Clickable{actStyle: &a.styleBtn, actSaveFav: &a.favAdd, actCrop: &a.selCrop,
@@ -2191,5 +2218,16 @@ func (a *App) pageChanges() {
 		if !a.statsUI.on {
 			a.dropStats()
 		}
+	}
+}
+
+func (a *App) runEval() {
+	if a.cv.ApplyEval() {
+		return
+	}
+	if a.cv.Editing() {
+		a.notify("Type a math expression or unit conversion (e.g. 2*sin(pi/6) = or 5 km to mi)")
+	} else {
+		a.notify("Select or edit a text box with a math expression or unit conversion")
 	}
 }

@@ -228,8 +228,9 @@ func split(w string) ([]string, error) {
 type parser struct {
 	toks []token
 	pos  int
-	abs  int    // how many |…| are open
-	vars string // the variables it may use: "x", "xy" or "t"
+	abs  int                // how many |…| are open
+	vars string             // the variables it may use: "x", "xy" or "t"
+	env  map[string]float64 // optional variable values for inline calculation
 }
 
 // notHere says which variables go in this kind of formula.
@@ -378,6 +379,10 @@ func (p *parser) primary() (fn, error) {
 		p.pos++
 		c := t.num
 		return func(*Vars) float64 { return c }, nil
+	case t.kind == tName && p.env != nil && hasEnv(p.env, t.text):
+		val := p.env[t.text]
+		p.pos++
+		return func(*Vars) float64 { return val }, nil
 	case t.kind == tName && strings.Contains("xyt", t.text):
 		if !strings.Contains(p.vars, t.text) {
 			return nil, fmt.Errorf("%s", p.notHere(t.text))
@@ -396,6 +401,9 @@ func (p *parser) primary() (fn, error) {
 			return func(*Vars) float64 { return c }, nil
 		}
 		fun := functions[t.text]
+		if fun == nil {
+			return nil, fmt.Errorf("don't know %q", t.text)
+		}
 		p.pos++
 		var arg fn
 		var err error

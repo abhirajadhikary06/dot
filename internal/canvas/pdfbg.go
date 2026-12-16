@@ -163,11 +163,22 @@ func RenderPDFNow(path string, page, dpi int) {
 // syncPDFs runs each frame: it requests renders for visible PDF pages,
 // refreshes pages whose render finished, and evicts old ones.
 func (c *Canvas) syncPDFs(visible []*document.Page) {
+	c.syncPDFPages(visible, c.scale)
+}
+
+// SyncThumbPDFs requests low-DPI renders for visible PDF pages (e.g. in the
+// full-window Page Grid) and refreshes pages whose renders finish.
+func (c *Canvas) SyncThumbPDFs(visible []*document.Page) {
+	c.shared = sharedFrame.Add(1)
+	c.syncPDFPages(visible, 1.0)
+}
+
+func (c *Canvas) syncPDFPages(visible []*document.Page, scale float32) {
 	shown := map[pdfKey]bool{}
 	for _, p := range visible {
 		if b := p.Background; b.Type == "pdf" && b.PDFPath != "" {
 			key := pdfKey{b.PDFPath, b.PDFPage}
-			c.wantPDF(key, c.scale)
+			c.wantPDF(key, scale)
 			shown[key] = true
 		}
 	}
@@ -229,10 +240,27 @@ func drawPDFBackground(ops *op.Ops, p *document.Page) {
 	if sz.X == 0 {
 		return // still rendering
 	}
-	defer op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(p.Width/float32(sz.X), p.Height/float32(sz.Y)))).Push(ops).Pop()
+	origW, origH, rotTr := bgRotateTransform(p.Width, p.Height, b.Rotate)
+	imgTr := f32.AffineId().Scale(f32.Point{}, f32.Pt(origW/float32(sz.X), origH/float32(sz.Y)))
+	defer op.Affine(rotTr.Mul(imgTr)).Push(ops).Pop()
 	img.Filter = paint.FilterLinear
 	img.Add(ops)
 	paint.PaintOp{}.Add(ops)
+}
+
+// bgRotateTransform returns the unrotated page size and the transform from
+// unrotated page space into the rotated (pw × ph) page.
+func bgRotateTransform(pw, ph float32, rot int) (origW, origH float32, tr f32.Affine2D) {
+	switch ((rot % 360) + 360) % 360 {
+	case 90:
+		return ph, pw, f32.AffineId().Rotate(f32.Point{}, math.Pi/2).Offset(f32.Pt(pw, 0))
+	case 180:
+		return pw, ph, f32.AffineId().Rotate(f32.Point{}, math.Pi).Offset(f32.Pt(pw, ph))
+	case 270:
+		return ph, pw, f32.AffineId().Rotate(f32.Point{}, -math.Pi/2).Offset(f32.Pt(0, ph))
+	default:
+		return pw, ph, f32.AffineId()
+	}
 }
 
 // shrinkJob makes the stand-in for a page pushed out of pdfBudget.

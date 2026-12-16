@@ -11,6 +11,7 @@ import (
 	"gioui.org/f32"
 
 	"dot/internal/document"
+	"dot/internal/pdf"
 )
 
 func sample() *document.Document {
@@ -74,5 +75,49 @@ func TestHighlighterOutline(t *testing.T) {
 	}
 	if len(outline(s)) < 2 {
 		t.Fatal("outline has no chunks/joints")
+	}
+}
+
+func TestFinalPDFRotatedPage(t *testing.T) {
+	// Build a 1-page portrait source PDF.
+	var srcBuf bytes.Buffer
+	srcDoc := sample()
+	if err := PDF(&srcBuf, srcDoc); err != nil {
+		t.Fatal(err)
+	}
+	srcPath := filepath.Join(t.TempDir(), "src.pdf")
+	if err := os.WriteFile(srcPath, srcBuf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sizes, err := pdf.PageSizes(srcPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := document.NewPDFDocument(srcPath, sizes)
+	p := d.Pages[0]
+	origW, origH := p.Width, p.Height
+	// Simulate 90 deg CW page rotation.
+	p.Width, p.Height = origH, origW
+	p.Background.Rotate = 90
+	p.TopLayer().Items = append(p.TopLayer().Items,
+		&document.Stroke{Tool: document.ToolPen, Color: document.Black, Width: 2, Points: []f32.Point{f32.Pt(20, 20), f32.Pt(100, 40)}},
+	)
+	var out bytes.Buffer
+	if err := FinalPDF(&out, d); err != nil {
+		t.Fatalf("FinalPDF rotated: %v", err)
+	}
+	outPath := filepath.Join(t.TempDir(), "out.pdf")
+	if err := os.WriteFile(outPath, out.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outSizes, err := pdf.PageSizes(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(outSizes) != 1 {
+		t.Fatalf("got %d pages, want 1", len(outSizes))
+	}
+	if outSizes[0][0] < outSizes[0][1] {
+		t.Fatalf("expected rotated landscape size, got %v", outSizes[0])
 	}
 }

@@ -135,6 +135,11 @@ func parseBackground(attrs []xml.Attr) (b Background) {
 			if n, err := strconv.Atoi(a.Value); err == nil {
 				b.PDFPage = n - 1
 			}
+		case "inkRot":
+			if r, err := strconv.Atoi(a.Value); err == nil {
+				b.Rotate = ((r % 360) + 360) % 360
+				b.Rotate = (b.Rotate / 90) * 90
+			}
 		}
 	}
 	return b
@@ -309,6 +314,9 @@ func Encode(w io.Writer, d *Document) error {
 				lastPDF = bg.PDFPath
 			}
 			writeAttr(b, "pageno", strconv.Itoa(bg.PDFPage+1))
+			if bg.Rotate != 0 {
+				writeAttr(b, "inkRot", strconv.Itoa(bg.Rotate))
+			}
 			b.WriteString("/>\n")
 		} else {
 			writeBackground(b, p.Background)
@@ -358,6 +366,9 @@ func writeBackground(b *bufio.Writer, bg Background) {
 		writeAttr(b, "filename", bg.ImagePath)
 		if bg.Soften > 0 {
 			writeAttr(b, "soften", num(bg.Soften))
+		}
+		if bg.Rotate != 0 {
+			writeAttr(b, "inkRot", strconv.Itoa(bg.Rotate))
 		}
 		b.WriteString("/>\n")
 		return
