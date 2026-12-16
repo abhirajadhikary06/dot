@@ -56,6 +56,9 @@ type Msg struct {
 	// chat: ephemeral in-session text message (never saved to disk).
 	Text string `json:"text,omitempty"`
 	At   int64  `json:"at,omitempty"`
+
+	// react: transient emoji reaction in a live room.
+	Emoji string `json:"emoji,omitempty"`
 	// bye: the host is leaving but the others carry on, with a new host.
 	Stay bool `json:"stay,omitempty"`
 

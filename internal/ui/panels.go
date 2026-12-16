@@ -301,6 +301,7 @@ func (a *App) canvasArea(gtx C) D {
 	a.liveClicks(gtx)                              // before the buttons are drawn: drawing a button uses up its clicks
 	a.cv.Layout(scaled(gtx, 100/float32(uiScale))) // the page keeps its own size
 	a.liveCursors(gtx)                             // where the others are
+	a.liveReactions(gtx)                           // floating emoji reactions
 	a.updateMorph(gtx)                             // the tool bar: open, or the orb while writing
 
 	if touchUI && !a.showStyle {
