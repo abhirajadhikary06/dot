@@ -1,9 +1,20 @@
 "use client";
 
 import { AnimatePresence, motion, useInView } from "motion/react";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { AppWindow, Cloud, CloudOff, Eraser, Eye, FileX, Hand, Highlighter, Lasso, Layers, PenLine, Plus, Redo2, Search as SearchIcon, Settings, Sun, Undo2, UserRound } from "lucide-react";
+import { FORMULAS_3D, type Formula3D } from "./ThreeGraph3D";
 import { Avatar, Logo, Reveal, useGlow } from "./ui";
+
+const ThreeGraph3D = dynamic(() => import("./ThreeGraph3D"), {
+  ssr: false,
+  loading: () => (
+    <div style={{ height: 185, display: "grid", placeItems: "center", color: "#64748b", fontSize: 12 }}>
+      Loading 3D surface…
+    </div>
+  ),
+});
 
 function Tile({ children, span = 1, minH = 0 }: { children: React.ReactNode; span?: number; minH?: number }) {
   const ref = useGlow<HTMLDivElement>();
@@ -97,30 +108,89 @@ function ToolbarTile() {
   );
 }
 
-// 0.18: graphs of formulas, flat or in 3D.
+// 0.18: graphs of formulas, flat or in 3D (real interactive Three.js 3D preview).
 function GraphsTile() {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref);
+  const [mode, setMode] = useState<"2d" | "3d">("3d");
+  const [formula, setFormula] = useState<Formula3D>("sincos");
+  const [round, setRound] = useState(0);
+
   const w = 300, h = 170;
   const px = (x: number) => ((x + 6.5) / 13) * w;
   const py = (y: number) => h / 2 - y * 26;
   const curve = (f: (x: number) => number) =>
     Array.from({ length: 161 }, (_, i) => { const x = -6.5 + (13 * i) / 160; return `${i ? "L" : "M"}${px(x).toFixed(1)} ${py(f(x)).toFixed(1)}`; }).join(" ");
+
   return (
     <Tile span={2} minH={320}>
       <div className="acc-grid">
         <div>
           <Head tag="0.18 · GRAPHS" title="Type a formula, get a graph." body="⇧G: write sin(x), x² − 3, √x or a curve (cos t, sin t) as on paper, and a graph lands on the page as ink. Or switch to 3D: surfaces like sin(x)cos(y), turned to the angle you drag them to. Offline, no AI." />
+          <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap", alignItems: "center" }}>
+            <div style={{ display: "inline-flex", gap: 4, padding: 4, borderRadius: 10, background: "#202127" }}>
+              {(["3d", "2d"] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => { setMode(m); setRound((r) => r + 1); }}
+                  style={{
+                    padding: "5px 12px",
+                    borderRadius: 7,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    background: mode === m ? "var(--violet)" : "transparent",
+                    color: mode === m ? "#fff" : "var(--muted)",
+                  }}
+                >
+                  {m.toUpperCase()}
+                </button>
+              ))}
+            </div>
+            {mode === "3d" && (
+              <div style={{ display: "inline-flex", gap: 5, flexWrap: "wrap" }}>
+                {FORMULAS_3D.map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setFormula(f.id)}
+                    style={{
+                      padding: "4px 9px",
+                      borderRadius: 999,
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      background: formula === f.id ? "rgba(139,92,246,.22)" : "#202127",
+                      color: formula === f.id ? "#e9d5ff" : "var(--muted)",
+                      border: formula === f.id ? "1px solid rgba(139,92,246,.55)" : "1px solid transparent",
+                    }}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-        <div style={{ borderRadius: 12, background: "#fff", boxShadow: "0 0 0 1px rgba(255,255,255,.08), 0 18px 50px rgba(0,0,0,.45)", padding: 10 }}>
-          <svg viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", display: "block" }}>
-            {Array.from({ length: 14 }, (_, i) => <line key={`v${i}`} x1={px(i - 6)} x2={px(i - 6)} y1={0} y2={h} stroke="#e3e5ec" />)}
-            {Array.from({ length: 7 }, (_, i) => <line key={`h${i}`} y1={py(i - 3)} y2={py(i - 3)} x1={0} x2={w} stroke="#e3e5ec" />)}
-            <line x1={0} x2={w} y1={py(0)} y2={py(0)} stroke="#1d1d22" />
-            <line x1={px(0)} x2={px(0)} y1={0} y2={h} stroke="#1d1d22" />
-            <path d={curve(Math.sin)} fill="none" stroke="#2563eb" strokeWidth={2.2} />
-            <path d={curve((x) => x * x / 6 - 2)} fill="none" stroke="#e11d48" strokeWidth={2.2} />
-            <text x={8} y={16} fontSize={11} fill="#2563eb">y = sin(x)</text>
-            <text x={8} y={30} fontSize={11} fill="#e11d48">y = x²/6 − 2</text>
-          </svg>
+        <div ref={ref} style={{ borderRadius: 12, background: "#fff", boxShadow: "0 0 0 1px rgba(255,255,255,.08), 0 18px 50px rgba(0,0,0,.45)", padding: 10, overflow: "hidden" }}>
+          <AnimatePresence mode="wait" initial={false}>
+            {mode === "2d" ? (
+              <motion.svg key={`2d-${round}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", display: "block" }}>
+                {Array.from({ length: 14 }, (_, i) => <line key={`v${i}`} x1={px(i - 6)} x2={px(i - 6)} y1={0} y2={h} stroke="#e3e5ec" />)}
+                {Array.from({ length: 7 }, (_, i) => <line key={`h${i}`} y1={py(i - 3)} y2={py(i - 3)} x1={0} x2={w} stroke="#e3e5ec" />)}
+                <line x1={0} x2={w} y1={py(0)} y2={py(0)} stroke="#1d1d22" />
+                <line x1={px(0)} x2={px(0)} y1={0} y2={h} stroke="#1d1d22" />
+                <motion.path d={curve(Math.sin)} fill="none" stroke="#2563eb" strokeWidth={2.4} initial={{ pathLength: 0 }} animate={{ pathLength: inView ? 1 : 0 }} transition={{ duration: 1.1, ease: "easeInOut" }} />
+                <motion.path d={curve((x) => x * x / 6 - 2)} fill="none" stroke="#e11d48" strokeWidth={2.4} initial={{ pathLength: 0 }} animate={{ pathLength: inView ? 1 : 0 }} transition={{ duration: 1.1, delay: 0.3, ease: "easeInOut" }} />
+                <text x={8} y={16} fontSize={11} fontWeight={600} fill="#2563eb">y = sin(x)</text>
+                <text x={8} y={30} fontSize={11} fontWeight={600} fill="#e11d48">y = x²/6 − 2</text>
+              </motion.svg>
+            ) : (
+              <motion.div key={`3d-${formula}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#4f46e5", marginBottom: 2 }}>
+                  {FORMULAS_3D.find((f) => f.id === formula)?.expr}
+                </div>
+                <ThreeGraph3D formula={formula} />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </Tile>
@@ -129,23 +199,56 @@ function GraphsTile() {
 
 // 0.18: a ruler, a set square and a protractor to draw along.
 function GeometryTile() {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref);
+  const [angle, setAngle] = useState(-12);
+  const [round, setRound] = useState(0);
+
+  const stepAngle = (delta: number) => {
+    setAngle((a) => Math.max(-30, Math.min(30, a + delta)));
+    setRound((r) => r + 1);
+  };
+
   return (
     <Tile minH={320}>
       <Head tag="0.18 · GEOMETRY" title="Rule straight lines." body="A ruler, a set square and a protractor lie on the page: start a stroke near an edge and it follows it, dead straight or exactly round, with the length or angle shown." />
-      <svg viewBox="0 0 240 120" style={{ width: "100%", marginTop: 16 }}>
-        <g transform="rotate(-12 120 60)">
-          <rect x={14} y={58} width={212} height={30} rx={3} fill="rgba(243,245,250,.9)" stroke="#8a8fa3" />
-          {Array.from({ length: 43 }, (_, i) => <line key={i} x1={18 + i * 5} x2={18 + i * 5} y1={58} y2={58 + (i % 10 === 0 ? 11 : i % 5 === 0 ? 8 : 4)} stroke="#2a2d38" />)}
-          <line x1={18} y1={53} x2={178} y2={53} stroke="#8b5cf6" strokeWidth={2.4} strokeLinecap="round" />
-          <rect x={150} y={30} width={50} height={16} rx={8} fill="#222329" />
-          <text x={175} y={41.5} fontSize={9} fill="#fff" textAnchor="middle">8.0 cm</text>
-        </g>
-        <path d="M16 116 A 46 46 0 0 1 108 116 Z" fill="rgba(243,245,250,.85)" stroke="#8a8fa3" />
-        {Array.from({ length: 19 }, (_, i) => {
-          const a = Math.PI + (i / 18) * Math.PI, r = 46;
-          return <line key={i} x1={62 + r * Math.cos(a)} y1={116 + r * Math.sin(a)} x2={62 + (r - (i % 9 === 0 ? 9 : 5)) * Math.cos(a)} y2={116 + (r - (i % 9 === 0 ? 9 : 5)) * Math.sin(a)} stroke="#2a2d38" />;
-        })}
-      </svg>
+      <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
+        <button className="flat" style={{ height: 28, fontSize: 12, padding: "0 10px" }} onClick={() => stepAngle(-15)}>−15°</button>
+        <button className="flat" style={{ height: 28, fontSize: 12, padding: "0 10px" }} onClick={() => stepAngle(15)}>+15°</button>
+        <span className="mono" style={{ marginLeft: "auto", fontSize: 12, color: "var(--violet-2)", alignSelf: "center" }}>{angle}°</span>
+      </div>
+      <div ref={ref}>
+        <svg viewBox="0 0 240 120" style={{ width: "100%", marginTop: 8 }}>
+          <motion.g initial={{ rotate: -12 }} animate={{ rotate: angle }} transition={{ type: "spring", stiffness: 220, damping: 20 }} style={{ transformOrigin: "120px 60px" }}>
+            <rect x={14} y={58} width={212} height={30} rx={3} fill="rgba(243,245,250,.9)" stroke="#8a8fa3" />
+            {Array.from({ length: 43 }, (_, i) => <line key={i} x1={18 + i * 5} x2={18 + i * 5} y1={58} y2={58 + (i % 10 === 0 ? 11 : i % 5 === 0 ? 8 : 4)} stroke="#2a2d38" />)}
+            <motion.line
+              key={`line-${round}`}
+              x1={18} y1={53} x2={178} y2={53}
+              stroke="#8b5cf6" strokeWidth={2.6} strokeLinecap="round"
+              initial={{ pathLength: 0 }} animate={{ pathLength: inView ? 1 : 0 }} transition={{ duration: 1.1, ease: "easeOut" }}
+            />
+            <motion.g key={`pill-${round}`} initial={{ opacity: 0, x: -20 }} animate={{ opacity: inView ? 1 : 0, x: 0 }} transition={{ duration: 0.9, delay: 0.2 }}>
+              <rect x={150} y={30} width={50} height={16} rx={8} fill="#222329" />
+              <text x={175} y={41.5} fontSize={9} fill="#fff" textAnchor="middle">8.0 cm</text>
+            </motion.g>
+          </motion.g>
+          <path d="M16 116 A 46 46 0 0 1 108 116 Z" fill="rgba(243,245,250,.85)" stroke="#8a8fa3" />
+          {Array.from({ length: 19 }, (_, i) => {
+            const a = Math.PI + (i / 18) * Math.PI, r = 46;
+            return <line key={i} x1={62 + r * Math.cos(a)} y1={116 + r * Math.sin(a)} x2={62 + (r - (i % 9 === 0 ? 9 : 5)) * Math.cos(a)} y2={116 + (r - (i % 9 === 0 ? 9 : 5)) * Math.sin(a)} stroke="#2a2d38" />;
+          })}
+          <motion.path
+            key={`arc-${round}`}
+            d="M 110 116 A 48 48 0 0 0 96 82"
+            fill="none" stroke="#ec4899" strokeWidth={2.6} strokeLinecap="round"
+            initial={{ pathLength: 0 }} animate={{ pathLength: inView ? 1 : 0 }} transition={{ duration: 0.9, delay: 0.9, ease: "easeOut" }}
+          />
+          <motion.text key={`deg-${round}`} x={106} y={78} fontSize={9} fontWeight={700} fill="#f472b6" initial={{ opacity: 0 }} animate={{ opacity: inView ? 1 : 0 }} transition={{ delay: 1.4 }}>
+            45°
+          </motion.text>
+        </svg>
+      </div>
     </Tile>
   );
 }
@@ -176,8 +279,8 @@ function LiveTile() {
       <span style={{ position: "absolute", top: 8, left: 10, fontSize: 12, fontWeight: 700, color: "#55546a" }}>{mine ? "Ann's screen" : "Bob's screen"}</span>
       <svg key={round} viewBox="0 0 180 100" style={{ position: "absolute", inset: "22% 6% 8% 6%", width: "88%", height: "70%" }}>
         <motion.path d={ink} fill="none" stroke="#1f2a6b" strokeWidth={3} strokeLinecap="round"
-          initial={{ pathLength: 0 }} animate={inView ? { pathLength: 1 } : {}} transition={{ duration: 2.6, ease: "easeInOut", delay: 0.4 }} />
-        <motion.g initial={{ offsetDistance: "0%" }} animate={inView ? { offsetDistance: "100%" } : {}} transition={{ duration: 2.6, ease: "easeInOut", delay: 0.4 }}
+          initial={{ pathLength: 0 }} animate={inView ? { pathLength: 1 } : { pathLength: 0 }} transition={{ duration: 2.6, ease: "easeInOut", delay: 0.4 }} />
+        <motion.g initial={{ offsetDistance: "0%" }} animate={inView ? { offsetDistance: "100%" } : { offsetDistance: "0%" }} transition={{ duration: 2.6, ease: "easeInOut", delay: 0.4 }}
           style={{ offsetPath: `path("${ink}")`, offsetRotate: "0deg" } as React.CSSProperties}>
           <path d="M0 0 L0 11 L3 8 L5.5 13 L7.2 12.2 L4.8 7.4 L8.5 7.4 Z" fill={color} stroke="#fff" strokeWidth={1} />
           {!mine && <g transform="translate(8 12)"><rect width="22" height="10" rx="3" fill={color} /><text x="11" y="7.4" fontSize="6.5" fontWeight="700" textAnchor="middle" fill="#fff">{who}</text></g>}
@@ -205,7 +308,7 @@ function LiveTile() {
             <b style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: 18, letterSpacing: ".08em", color: "#ececf1" }}>K7PQ-3MXA</b>
             <span className="cap">copy</span>
           </div>
-          <div style={{ display: "flex", gap: 14 }}>
+          <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
             {page("Ann", "#8b5cf6", true)}
             {page("Ann", "#8b5cf6", false)}
           </div>

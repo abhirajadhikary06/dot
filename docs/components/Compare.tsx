@@ -63,7 +63,7 @@ export default function Compare() {
               <li><b style={{ color: "var(--text)" }}>Where dot! leads:</b> the only free app here with pen pressure, PDF annotation and Excalidraw-style diagrams on both Windows and Mac, offline.</li>
               <li>Opens Xournal++ notebooks as they are and saves them back, so switching costs nothing.</li>
               <li>15–30× smaller than the popular paid apps, and 0 % CPU when you aren&apos;t writing.</li>
-              <li><b style={{ color: "var(--text)" }}>Not yet:</b> layers, LaTeX, audio recording, handwriting-to-text, and iPad or Android apps.</li>
+              <li><b style={{ color: "var(--text)" }}>Not yet:</b> layers, LaTeX, audio recording, handwriting-to-text, and iPad.</li>
             </ul>
           </Reveal>
         </div>

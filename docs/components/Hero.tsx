@@ -19,7 +19,7 @@ export default function Hero() {
   const scale = useTransform(scrollYProgress, [0, 0.5], [0.94, 1]);
 
   return (
-    <header ref={ref} style={{ position: "relative", paddingTop: 150, overflow: "hidden" }}>
+    <header ref={ref} style={{ position: "relative", paddingTop: "clamp(108px, 14vw, 150px)", overflow: "hidden" }}>
       <div className="aurora" />
       <div className="grid-bg" />
       <div className="wrap" style={{ position: "relative", textAlign: "center" }}>
@@ -42,9 +42,9 @@ export default function Hero() {
           {words.map((w, i) => (
             <motion.span
               key={w}
-              initial={{ opacity: 0, y: 40, filter: "blur(10px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              transition={{ duration: 0.9, delay: 0.1 + i * 0.08, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0, y: 32 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.08 + i * 0.07, ease: [0.22, 1, 0.36, 1] }}
               style={{ display: "inline-block", marginRight: "0.22em" }}
             >
               {w}

@@ -35,13 +35,13 @@ export function SmoothScroll() {
 }
 
 // Fades and lifts its children in when scrolled into view.
-export function Reveal({ delay = 0, y = 28, children, ...rest }: { delay?: number; y?: number } & HTMLMotionProps<"div">) {
+export function Reveal({ delay = 0, y = 24, children, ...rest }: { delay?: number; y?: number } & HTMLMotionProps<"div">) {
   return (
     <motion.div
-      initial={{ opacity: 0, y, filter: "blur(6px)" }}
-      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.8, delay, ease: [0.22, 1, 0.36, 1] }}
+      initial={{ opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: "some" }}
+      transition={{ duration: 0.65, delay, ease: [0.22, 1, 0.36, 1] }}
       {...rest}
     >
       {children}
