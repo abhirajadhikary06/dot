@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"dot/internal/trash"
@@ -22,14 +24,164 @@ import (
 // What every system's installer shares: downloading a release file and
 // checking it, and clearing old downloads away.
 
-// fetch downloads a to path, checking its SHA-256 when GitHub gave one.
+var downloadClient = &http.Client{
+	Timeout: 15 * time.Minute,
+	Transport: &http.Transport{
+		Proxy:               http.ProxyFromEnvironment,
+		MaxIdleConns:        16,
+		MaxIdleConnsPerHost: 8,
+		IdleConnTimeout:     90 * time.Second,
+		ReadBufferSize:      256 << 10,
+		WriteBufferSize:     64 << 10,
+		ForceAttemptHTTP2:   true,
+		DisableCompression:  true,
+	},
+}
+
+// fetch downloads a to path, using parallel HTTP range requests when the
+// server supports them, checking its SHA-256 when GitHub gave one.
 func fetch(ctx context.Context, a Asset, path string, progress func(done, total int64)) error {
+	if total, ok := probeRanges(ctx, a.URL); ok && total >= 2<<20 {
+		if err := fetchParallel(ctx, a, path, total, progress); err == nil {
+			return nil
+		} else if !errors.Is(err, errNoRanges) {
+			return err
+		}
+	}
+	return fetchSingle(ctx, a, path, progress)
+}
+
+var errNoRanges = errors.New("range requests not supported")
+
+func probeRanges(ctx context.Context, rawURL string) (int64, bool) {
+	pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(pctx, http.MethodHead, rawURL, nil)
+	if err != nil {
+		return 0, false
+	}
+	req.Header.Set("User-Agent", "dot-app")
+	resp, err := downloadClient.Do(req)
+	if err != nil {
+		return 0, false
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.ContentLength <= 0 {
+		return 0, false
+	}
+	if !strings.Contains(strings.ToLower(resp.Header.Get("Accept-Ranges")), "bytes") {
+		return 0, false
+	}
+	return resp.ContentLength, true
+}
+
+func fetchParallel(ctx context.Context, a Asset, path string, total int64, progress func(done, total int64)) error {
+	const workers = 4
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if err := f.Truncate(total); err != nil {
+		return err
+	}
+
+	pctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var done atomic.Int64
+	var firstErr error
+	var errOnce sync.Once
+	setErr := func(err error) {
+		errOnce.Do(func() {
+			firstErr = err
+			cancel()
+		})
+	}
+
+	chunk := (total + workers - 1) / workers
+	var wg sync.WaitGroup
+	for i := range workers {
+		start := int64(i) * chunk
+		if start >= total {
+			break
+		}
+		end := min(total-1, start+chunk-1)
+		wg.Add(1)
+		go func(start, end int64) {
+			defer wg.Done()
+			req, err := http.NewRequestWithContext(pctx, http.MethodGet, a.URL, nil)
+			if err != nil {
+				setErr(err)
+				return
+			}
+			req.Header.Set("User-Agent", "dot-app")
+			req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
+			resp, err := downloadClient.Do(req)
+			if err != nil {
+				setErr(err)
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				setErr(errNoRanges)
+				return
+			}
+			if resp.StatusCode != http.StatusPartialContent {
+				setErr(fmt.Errorf("GitHub said %s", resp.Status))
+				return
+			}
+			buf := make([]byte, 256<<10)
+			off := start
+			for {
+				n, rerr := resp.Body.Read(buf)
+				if n > 0 {
+					if _, werr := f.WriteAt(buf[:n], off); werr != nil {
+						setErr(werr)
+						return
+					}
+					off += int64(n)
+					cur := done.Add(int64(n))
+					if progress != nil {
+						progress(cur, total)
+					}
+				}
+				if rerr == io.EOF {
+					break
+				}
+				if rerr != nil {
+					setErr(rerr)
+					return
+				}
+			}
+		}(start, end)
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return firstErr
+	}
+	if want, ok := strings.CutPrefix(a.Digest, "sha256:"); ok {
+		if _, err := f.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+		h := sha256.New()
+		if _, err := io.CopyBuffer(h, f, make([]byte, 256<<10)); err != nil {
+			return err
+		}
+		if !strings.EqualFold(want, hex.EncodeToString(h.Sum(nil))) {
+			return errors.New("the download is damaged (checksum doesn't match)")
+		}
+	}
+	return f.Close()
+}
+
+func fetchSingle(ctx context.Context, a Asset, path string, progress func(done, total int64)) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.URL, nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("User-Agent", "dot-app")
-	resp, err := (&http.Client{Timeout: 15 * time.Minute}).Do(req)
+	resp, err := downloadClient.Do(req)
 	if err != nil {
 		return err
 	}
