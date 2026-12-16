@@ -52,6 +52,10 @@ type Msg struct {
 	// hello, peers: who's here.
 	Who   *Person  `json:"who,omitempty"`
 	Peers []Person `json:"peers,omitempty"`
+
+	// chat: ephemeral in-session text message (never saved to disk).
+	Text string `json:"text,omitempty"`
+	At   int64  `json:"at,omitempty"`
 	// bye: the host is leaving but the others carry on, with a new host.
 	Stay bool `json:"stay,omitempty"`
 
