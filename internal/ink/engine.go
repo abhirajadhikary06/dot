@@ -34,6 +34,19 @@ const (
 
 var StyleNames = []string{"Fountain", "Ballpoint", "Brush", "Calligraphy", "Fineliner", "Marker", "Signature", "Rainbow", "Glitter"}
 
+// StyleOrder is the display and cycling order for pen styles.
+var StyleOrder = []Style{Ballpoint, Fountain, Brush, Calligraphy, Fineliner, Marker, Signature, Rainbow, Glitter}
+
+// NextStyle returns the style after s in StyleOrder.
+func NextStyle(s Style) Style {
+	for i, st := range StyleOrder {
+		if st == s {
+			return StyleOrder[(i+1)%len(StyleOrder)]
+		}
+	}
+	return StyleOrder[0]
+}
+
 // Even reports whether a style draws one width with no tapered ends.
 func (s Style) Even() bool { return s == Ballpoint || s == Fineliner || s == Marker }
 

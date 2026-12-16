@@ -10,6 +10,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/unit"
 	"gioui.org/widget"
 	"golang.org/x/exp/shiny/materialdesign/icons"
 
@@ -25,9 +26,14 @@ type paletteKind int
 
 const (
 	palSection paletteKind = iota
+	palDynamic
 	palNotebook
 	palAction
 	palSetting
+	palTheme
+	palTool
+	palTemplate
+	palLibrary
 )
 
 // paletteItem is one thing the palette can find.
@@ -59,8 +65,18 @@ type paletteState struct {
 	sel    int
 	notes  []paletteNote // read when it opens, let go when it closes
 	gen    int
-	view   []paletteLine // what the list shows: headings and results
-	opened time.Time     // when it opened, for the way it comes in
+	view        []paletteLine // what the list shows: headings and results
+	opened      time.Time     // when it opened, for the way it comes in
+	closing     bool          // visually collapsing back into a dot after closing
+	closeAt     time.Time     // when it closed
+	lastW       int           // last laid-out pill width
+	lastH       int           // last laid-out panel height
+	lastBarH    int           // last laid-out search bar height
+	lastListMax int           // last laid-out max list height
+	lastMetric  unit.Metric   // last frame metric for close snapshot
+	closeOps    op.Ops        // captured panel contents for smooth collapse
+	closeCall   op.CallOp     // recorded closeOps call
+	blur        paletteBlurState
 }
 
 // paletteLine is a line of the list: a heading, or found[item].
@@ -70,7 +86,17 @@ type paletteLine struct {
 }
 
 // paletteHeads are the headings over each kind, before anything is typed.
-var paletteHeads = [...]string{palSection: "Pages", palNotebook: "Recent notebooks", palAction: "Actions", palSetting: "Settings"}
+var paletteHeads = [...]string{
+	palSection:  "Pages",
+	palDynamic:  "Quick result",
+	palNotebook: "Recent notebooks",
+	palAction:   "Actions",
+	palSetting:  "Settings",
+	palTheme:    "Themes & appearance",
+	palTool:     "Tools & paper",
+	palTemplate: "New from template",
+	palLibrary:  "Folders & tags",
+}
 
 // openPalette shows the search box, empty.
 func (a *App) openPalette() {
@@ -83,7 +109,10 @@ func (a *App) openPalette() {
 	}
 	a.showMenu, a.showStyle = false, false
 	a.closeShortcuts()
-	p.on, p.focus, p.sel, p.opened = true, true, 0, time.Time{}
+	p.on, p.closing, p.focus, p.sel, p.opened = true, false, true, 0, time.Time{}
+	p.closeOps.Reset()
+	p.closeCall = op.CallOp{}
+	p.blur.reset()
 	p.field.SingleLine, p.field.Submit = true, true
 	p.field.SetText("")
 	p.notes = nil
@@ -105,6 +134,16 @@ func (a *App) closePalette(gtx C) {
 	p := &a.paletteUI
 	if p.on && gtx.Source.Focused(&p.field) {
 		gtx.Execute(key.FocusCmd{})
+	}
+	if p.on && !motionOff && p.lastW > 0 && p.lastBarH > 0 {
+		a.capturePaletteClose(gtx)
+		p.closing, p.closeAt = true, gtx.Now
+		gtx.Execute(op.InvalidateCmd{})
+	} else {
+		p.closing = false
+		p.closeOps.Reset()
+		p.closeCall = op.CallOp{}
+		p.blur.reset()
 	}
 	p.on, p.notes, p.found, p.rows = false, nil, nil, nil
 	p.gen++
@@ -315,6 +354,7 @@ func (a *App) paletteAll() []paletteItem {
 		items = append(items, paletteItem{kind: palSetting, label: label, where: "Settings · " + s.group, words: s.words + " setting",
 			icon: gSettings, run: func(a *App, gtx C) { a.showSetting(gtx, row) }})
 	}
+	items = append(items, a.paletteExtras()...)
 	return items
 }
 
@@ -393,7 +433,7 @@ func subsequence(s, w string) bool {
 // paletteEmptyNotes is how many recent notebooks show before anything is typed.
 const paletteEmptyNotes = 6
 
-const paletteMax = 60
+const paletteMax = 80
 
 // refilterPalette finds what matches the box.
 func (a *App) refilterPalette() {
@@ -424,6 +464,7 @@ func (a *App) refilterPalette() {
 			}
 		}
 		sort.SliceStable(ss, func(i, j int) bool { return ss[i].score > ss[j].score })
+		found = append(found, a.paletteDynamic(q)...)
 		for _, s := range ss {
 			found = append(found, s.it)
 		}

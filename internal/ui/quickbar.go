@@ -59,8 +59,8 @@ func (a *App) quickItems(gtx C) D {
 	var ch []layout.FlexChild
 	gap := layout.Rigid(layout.Spacer{Width: 4}.Layout)
 	if cv.Tool == canvas.Pen {
-		for st := range ink.StyleNames {
-			st := ink.Style(st)
+		for _, st := range ink.StyleOrder {
+			st := st
 			ch = append(ch, layout.Rigid(func(gtx C) D { return a.quickPenType(gtx, st) }))
 		}
 	} else {

@@ -24,7 +24,12 @@ func backdrop(gtx C, art bool) {
 	if lightTheme {
 		glow = 0.05
 	}
-	fillGradient(gtx, clip.Rect{Max: size}.Op(), f32.Pt(w, 0), f32.Pt(w*0.6, h*0.7), blend(homeBG, cAccent, glow), homeBG)
+	if glow2 := currentTheme().glow2; glow2.A > 0 {
+		fillGradient(gtx, clip.Rect{Max: size}.Op(), f32.Pt(w, 0), f32.Pt(w*0.5, h*0.75), blend(homeBG, cAccent, 0.24), homeBG)
+		fillGradient(gtx, clip.Rect{Max: size}.Op(), f32.Pt(0, h), f32.Pt(w*0.75, h*0.25), withAlpha(glow2, 0x38), color.NRGBA{})
+	} else {
+		fillGradient(gtx, clip.Rect{Max: size}.Op(), f32.Pt(w, 0), f32.Pt(w*0.6, h*0.7), blend(homeBG, cAccent, glow), homeBG)
+	}
 	if !art {
 		return
 	}

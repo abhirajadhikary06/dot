@@ -20,6 +20,7 @@ import (
 	"dot/internal/document"
 	"dot/internal/ink"
 	"dot/internal/input"
+	"dot/internal/settings"
 )
 
 // UI_SNAP=/dir go test ./internal/ui -run PenCards renders the cards.
@@ -52,4 +53,24 @@ func TestPenCardsSnapshot(t *testing.T) {
 	f, _ := os.Create(filepath.Join(dir, "pencards.png"))
 	png.Encode(f, img)
 	f.Close()
+}
+
+func TestPenStyleDefaultAndOrder(t *testing.T) {
+	if len(ink.StyleOrder) != len(ink.StyleNames) {
+		t.Fatalf("StyleOrder len=%d, StyleNames len=%d", len(ink.StyleOrder), len(ink.StyleNames))
+	}
+	if ink.StyleOrder[0] != ink.Ballpoint || ink.StyleOrder[1] != ink.Fountain {
+		t.Fatalf("first two pen styles = %v, want [Ballpoint Fountain]", ink.StyleOrder[:2])
+	}
+	if ink.Style(settings.Default().PenStyle) != ink.Ballpoint {
+		t.Fatalf("settings.Default().PenStyle = %v, want Ballpoint", ink.Style(settings.Default().PenStyle))
+	}
+	doc := document.New()
+	cv := canvas.New(doc, &document.History{}, input.NewProvider(), material.NewTheme())
+	if cv.PenStyle != ink.Ballpoint {
+		t.Fatalf("canvas.New().PenStyle = %v, want Ballpoint", cv.PenStyle)
+	}
+	if got := ink.NextStyle(ink.Ballpoint); got != ink.Fountain {
+		t.Fatalf("NextStyle(Ballpoint) = %v, want Fountain", got)
+	}
 }

@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"slices"
 	"time"
 
@@ -37,6 +38,10 @@ type settingsState struct {
 	dimmer, close widget.Clickable // the panel's
 
 	dark, light, recent, byName, dott, xopp widget.Clickable
+	themes                                  []widget.Clickable
+	themeDrop                               widget.Clickable
+	themeOpen                               bool
+	themeList                               widget.List
 	saves                                   [len(autosaves)]widget.Clickable
 	motion, badges, hint, updates           widget.Bool
 	folder, reveal, page                    widget.Clickable
@@ -98,7 +103,7 @@ func (a *App) openSettings() {
 		a.showMenu, a.showStyle, a.showHelp = false, false, false
 		s.over = true
 	}
-	s.resetBy, s.saved = time.Time{}, a.penPrefs()
+	s.resetBy, s.saved, s.themeOpen = time.Time{}, a.penPrefs(), false
 	s.list.Position = layout.Position{}
 	a.measureLibrary()
 }
@@ -115,10 +120,16 @@ func (a *App) settingsClicks(gtx C) {
 	s := &a.settingsUI
 	keep := func() { settings.Save(a.collectSettings()) }
 	if s.close.Clicked(gtx) || s.dimmer.Clicked(gtx) {
-		s.over = false
+		s.over, s.themeOpen = false, false
 	}
-	if s.dark.Clicked(gtx) && lightTheme || s.light.Clicked(gtx) && !lightTheme {
-		a.toggleTheme()
+	if s.themeDrop.Clicked(gtx) {
+		s.themeOpen = !s.themeOpen
+	}
+	for i, t := range themes {
+		if s.themeBtn(i).Clicked(gtx) {
+			a.setTheme(t.id)
+			s.themeOpen = false
+		}
 	}
 	if s.recent.Clicked(gtx) {
 		a.sortNotes(false)
@@ -143,7 +154,7 @@ func (a *App) settingsClicks(gtx C) {
 	for i := range s.accents {
 		if s.accents[i].Clicked(gtx) {
 			accentName = accents[i].name
-			applyTheme(lightTheme, a.th)
+			applyThemeNamed(currentThemeName(), a.th)
 			keep()
 		}
 	}
@@ -277,8 +288,10 @@ func (a *App) resetSettings() {
 	a.matchInk(a.doc.Pages[0])
 	a.homeUI.byName, motionOff = false, false
 	accentName = ""
+	lastDarkTheme, lastLightTheme = "dark", "light"
+	a.settingsUI.themeOpen = false
 	setUIScale(0)
-	applyTheme(false, a.th)
+	applyThemeNamed("dark", a.th)
 	settings.Save(a.collectSettings())
 	a.settingsUI.saved = a.penPrefs()
 	a.notify("Saved: settings are back to their defaults")
@@ -362,15 +375,14 @@ func (a *App) settingsView(gtx C) D {
 	if len(s.accents) == 0 {
 		s.accents = make([]widget.Clickable, len(accents))
 	}
+	curTheme := currentTheme()
+	themePicks := func(gtx C) D { return a.themeDropdown(gtx, curTheme) }
 	colours := func(gtx C) D {
 		var ws []layout.Widget
 		for i, c := range accents {
 			col := c.c
 			if c.name == "" { // the theme's own
-				col = darkPalette.accent
-				if lightTheme {
-					col = lightPalette.accent
-				}
+				col = curTheme.p.accent
 			}
 			ws = append(ws, func(gtx C) D { return a.swatch(gtx, &s.accents[i], col, c.name == accentName) })
 		}
@@ -385,7 +397,7 @@ func (a *App) settingsView(gtx C) D {
 	}
 
 	appearance := group{iconGlyph(icons.ImagePalette), "Appearance", []setting{
-		{"Theme", "", pick(segment{&s.dark, "Dark", !lightTheme}, segment{&s.light, "Light", lightTheme})},
+		{"Theme", "", themePicks},
 		{"Accent colour", "For buttons and what's chosen.", colours},
 		{"Interface size", "Your pages stay the size they are.", size(&s.sizes, uiSize)},
 		{"Animations", "Smooth buttons, pages and notifications.", on(&s.motion, "Animations")},
@@ -706,6 +718,182 @@ func (a *App) pageTitle(gtx C, name, sub string, right layout.Widget) D {
 			layout.Rigid(func(gtx C) D { return layout.Inset{Top: 10}.Layout(gtx, right) }),
 		)
 	})
+}
+
+// themeBtn returns the clickable for theme i, reusing s.dark and s.light for 0 and 1.
+func (s *settingsState) themeBtn(i int) *widget.Clickable {
+	switch i {
+	case 0:
+		return &s.dark
+	case 1:
+		return &s.light
+	}
+	if len(s.themes) != len(themes) {
+		s.themes = make([]widget.Clickable, len(themes))
+	}
+	return &s.themes[i]
+}
+
+// themeDropdown shows the active theme button and opens a floating menu of
+// all dark and light themes below it.
+func (a *App) themeDropdown(gtx C, cur themeDef) D {
+	s := &a.settingsUI
+	d := s.themeDrop.Layout(gtx, func(gtx C) D {
+		m := recordWidget(gtx, func(gtx C) D {
+			return layout.Inset{Top: 6, Bottom: 6, Left: 10, Right: 8}.Layout(gtx, func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return a.themeDots(gtx, cur, false) }),
+					layout.Rigid(layout.Spacer{Width: 9}.Layout),
+					layout.Rigid(func(gtx C) D {
+						gtx.Constraints.Min.X = gtx.Dp(124)
+						gtx.Constraints.Max.X = gtx.Dp(150)
+						l := material.Body2(a.th, cur.name)
+						l.TextSize, l.Font.Weight, l.Color, l.MaxLines = unit.Sp(13), font.Medium, cText, 1
+						return l.Layout(gtx)
+					}),
+					layout.Rigid(layout.Spacer{Width: 6}.Layout),
+					layout.Rigid(func(gtx C) D {
+						sz := gtx.Dp(18)
+						gChevron(gtx, sz, cMuted)
+						return D{Size: image.Pt(sz, sz)}
+					}),
+				)
+			})
+		})
+		r := image.Rectangle{Max: m.dims.Size}
+		bg := buttonBG
+		if s.themeOpen || s.themeDrop.Hovered() {
+			bg = cSurface2
+		}
+		ring := buttonLine
+		if s.themeOpen {
+			ring = cAccent
+		}
+		rad := gtx.Dp(9)
+		paint.FillShape(gtx.Ops, bg, clip.UniformRRect(r, rad).Op(gtx.Ops))
+		paint.FillShape(gtx.Ops, ring, clip.Stroke{Path: clip.UniformRRect(r, rad).Path(gtx.Ops), Width: 1}.Op())
+		m.call.Add(gtx.Ops)
+		return m.dims
+	})
+	if s.themeOpen {
+		menuW := max(d.Size.X, gtx.Dp(232))
+		dx := d.Size.X - menuW
+		m := op.Record(gtx.Ops)
+		t := offset(gtx, dx, d.Size.Y+gtx.Dp(4))
+		a.themeMenu(gtx, cur, menuW)
+		t.Pop()
+		op.Defer(gtx.Ops, m.Stop())
+	}
+	return d
+}
+
+// themeDots draws a small 2- or 3-swatch palette preview for a theme.
+func (a *App) themeDots(gtx C, t themeDef, triad bool) D {
+	sz := gtx.Dp(14)
+	if !triad {
+		r := image.Rectangle{Max: image.Pt(sz, sz)}
+		paint.FillShape(gtx.Ops, t.p.homeBG, clip.Ellipse{Max: r.Max}.Op(gtx.Ops))
+		paint.FillShape(gtx.Ops, t.p.accent, clip.Ellipse{Min: image.Pt(sz/3, sz/3), Max: image.Pt(sz-sz/3+1, sz-sz/3+1)}.Op(gtx.Ops))
+		paint.FillShape(gtx.Ops, t.p.border, clip.Stroke{Path: clip.Ellipse{Max: r.Max}.Path(gtx.Ops), Width: 1}.Op())
+		return D{Size: r.Max}
+	}
+	cols := []color.NRGBA{t.p.homeBG, t.p.surface, t.p.accent}
+	x := 0
+	for _, col := range cols {
+		r := image.Rectangle{Min: image.Pt(x, 0), Max: image.Pt(x+sz, sz)}
+		paint.FillShape(gtx.Ops, col, clip.Ellipse{Min: r.Min, Max: r.Max}.Op(gtx.Ops))
+		paint.FillShape(gtx.Ops, t.p.border, clip.Stroke{Path: clip.Ellipse{Min: r.Min, Max: r.Max}.Path(gtx.Ops), Width: 1}.Op())
+		x += sz - gtx.Dp(4)
+	}
+	return D{Size: image.Pt(x+gtx.Dp(4), sz)}
+}
+
+func (a *App) themeMenu(gtx C, cur themeDef, w int) D {
+	s := &a.settingsUI
+	type entry struct {
+		head string
+		idx  int
+	}
+	var entries []entry
+	entries = append(entries, entry{head: "DARK"})
+	for i, t := range themes {
+		if !t.light {
+			entries = append(entries, entry{idx: i})
+		}
+	}
+	entries = append(entries, entry{head: "LIGHT"})
+	for i, t := range themes {
+		if t.light {
+			entries = append(entries, entry{idx: i})
+		}
+	}
+
+	mg := gtx
+	mg.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, gtx.Dp(320))}
+	m := recordWidget(mg, func(gtx C) D {
+		s.themeList.Axis = layout.Vertical
+		return layout.Inset{Top: 6, Bottom: 6, Left: 6, Right: 6}.Layout(gtx, func(gtx C) D {
+			return a.scroll(&s.themeList).Layout(gtx, len(entries), func(gtx C, k int) D {
+				e := entries[k]
+				if e.head != "" {
+					top := 4
+					if k > 0 {
+						top = 8
+					}
+					return layout.Inset{Top: unit.Dp(top), Bottom: 4, Left: 8}.Layout(gtx, func(gtx C) D {
+						l := material.Body2(a.th, e.head)
+						l.Color, l.TextSize, l.Font.Weight = cMuted, unit.Sp(10.5), font.SemiBold
+						return l.Layout(gtx)
+					})
+				}
+				t := themes[e.idx]
+				btn := s.themeBtn(e.idx)
+				active := t.id == cur.id
+				return btn.Layout(gtx, func(gtx C) D {
+					gtx.Constraints.Min.X = gtx.Constraints.Max.X
+					row := recordWidget(gtx, func(gtx C) D {
+						return layout.Inset{Top: 7, Bottom: 7, Left: 8, Right: 8}.Layout(gtx, func(gtx C) D {
+							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+								layout.Rigid(func(gtx C) D { return a.themeDots(gtx, t, true) }),
+								layout.Rigid(layout.Spacer{Width: 10}.Layout),
+								layout.Flexed(1, func(gtx C) D {
+									l := material.Body2(a.th, t.name)
+									l.Color, l.TextSize, l.MaxLines = cText, unit.Sp(13), 1
+									if active {
+										l.Font.Weight = font.SemiBold
+									}
+									return l.Layout(gtx)
+								}),
+								layout.Rigid(func(gtx C) D {
+									if !active {
+										return D{}
+									}
+									sz := gtx.Dp(16)
+									gTick(gtx, sz, cAccent)
+									return D{Size: image.Pt(sz, sz)}
+								}),
+							)
+						})
+					})
+					r := image.Rectangle{Max: row.dims.Size}
+					switch {
+					case active:
+						paint.FillShape(gtx.Ops, withAlpha(cAccent, 0x26), clip.UniformRRect(r, gtx.Dp(8)).Op(gtx.Ops))
+					case btn.Hovered():
+						paint.FillShape(gtx.Ops, cSurface2, clip.UniformRRect(r, gtx.Dp(8)).Op(gtx.Ops))
+					}
+					row.call.Add(gtx.Ops)
+					return row.dims
+				})
+			})
+		})
+	})
+	r := image.Rectangle{Max: m.dims.Size}
+	rad := gtx.Dp(12)
+	block(gtx, r, rad)
+	surface(gtx, r, rad)
+	m.call.Add(gtx.Ops)
+	return m.dims
 }
 
 // groupTitle is a quiet heading over a group of things.

@@ -31,12 +31,13 @@ type backdropKey struct {
 	dp     float32
 	art    bool
 	light  bool
+	theme  string
 	accent color.NRGBA
 	homeBG color.NRGBA
 }
 
 func (b *backdropCache) draw(gtx C, art bool) {
-	k := backdropKey{gtx.Constraints.Max, gtx.Metric.PxPerDp, art, lightTheme, cAccent, homeBG}
+	k := backdropKey{gtx.Constraints.Max, gtx.Metric.PxPerDp, art, lightTheme, currentThemeName(), cAccent, homeBG}
 	if !b.ok || b.key != k {
 		b.ops.Reset()
 		g := gtx

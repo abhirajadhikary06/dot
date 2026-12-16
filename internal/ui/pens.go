@@ -24,18 +24,18 @@ func (a *App) penCards(gtx C) D {
 	gap := gtx.Dp(8)
 	w := (gtx.Constraints.Max.X - gap) / 2
 	var rows []layout.FlexChild
-	for r := 0; r < (len(ink.StyleNames)+1)/2; r++ {
+	for r := 0; r < (len(ink.StyleOrder)+1)/2; r++ {
 		r := r
 		rows = append(rows, layout.Rigid(func(gtx C) D {
 			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return a.penCard(gtx, ink.Style(r*2), w) }),
+					layout.Rigid(func(gtx C) D { return a.penCard(gtx, ink.StyleOrder[r*2], w) }),
 					layout.Rigid(func(gtx C) D { return D{Size: image.Pt(gap, 0)} }),
 					layout.Rigid(func(gtx C) D {
-						if r*2+1 >= len(ink.StyleNames) {
+						if r*2+1 >= len(ink.StyleOrder) {
 							return D{}
 						}
-						return a.penCard(gtx, ink.Style(r*2+1), w)
+						return a.penCard(gtx, ink.StyleOrder[r*2+1], w)
 					}),
 				)
 			})

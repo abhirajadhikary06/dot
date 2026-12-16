@@ -56,7 +56,7 @@ type Settings struct {
 	SortByName bool `json:",omitempty"`
 	// AutosaveSecs is how often an open notebook is saved; 0 is the default.
 	AutosaveSecs int `json:",omitempty"`
-	// Theme is the app's look: "dark" (the default) or "light".
+	// Theme is the app's look: "dark" (the default), "light", or a named theme.
 	Theme string `json:",omitempty"`
 	// Accent is the app's main colour by name; "" is the theme's own.
 	Accent string `json:",omitempty"`
@@ -127,7 +127,7 @@ type PageTemplate struct {
 
 func Default() Settings {
 	return Settings{
-		PenColor: [4]uint8{0x10, 0x10, 0x10, 0xff}, PenWidth: 1.41,
+		PenColor: [4]uint8{0x10, 0x10, 0x10, 0xff}, PenWidth: 1.41, PenStyle: 1, // 1 = Ballpoint
 		Sensitivity: 0.6, Smoothing: 0.45, Taper: true, SnapShapes: true,
 		HighlighterColor: [4]uint8{0xff, 0xe0, 0x00, 0x7f}, HighlighterWidth: 8.5, HighlightSnap: true,
 		EraserRadius: 6, ShapeKind: 3, TextSize: 14, ShowPages: false,

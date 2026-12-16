@@ -583,7 +583,7 @@ func Run(w *app.Window, path string, opts Options) error {
 			}
 		})
 	}
-	applyTheme(a.cfg.Theme == "light", th)
+	applyThemeNamed(a.cfg.Theme, th)
 
 	if code, ok := live.ParseRoomLink(path); ok {
 		a.home = true
@@ -720,8 +720,8 @@ func (a *App) applySettings() {
 	s, cv := a.cfg, a.cv
 	nrgba := func(v [4]uint8) color.NRGBA { return color.NRGBA{v[0], v[1], v[2], v[3]} }
 	cv.PenColor, cv.PenWidth, cv.PenStyle = nrgba(s.PenColor), s.PenWidth, ink.Style(s.PenStyle)
-	if int(cv.PenStyle) >= len(ink.StyleNames) {
-		cv.PenStyle = ink.Fountain
+	if int(cv.PenStyle) < 0 || int(cv.PenStyle) >= len(ink.StyleNames) {
+		cv.PenStyle = ink.Ballpoint
 	}
 	cv.Ink = ink.Config{Sensitivity: s.Sensitivity, Smoothing: s.Smoothing, Taper: s.Taper}
 	cv.SnapShapes, cv.PenCrosshair = s.SnapShapes, s.PenCrosshair
@@ -748,7 +748,7 @@ func (a *App) collectSettings() settings.Settings {
 	if uiScale == defaultUIScale {
 		s.UIScale = 0
 	}
-	s.Theme = themeName(lightTheme) // app-wide: another window may have changed it
+	s.Theme = currentThemeName() // app-wide: another window may have changed it
 	arr := func(c color.NRGBA) [4]uint8 { return [4]uint8{c.R, c.G, c.B, c.A} }
 	s.PenColor, s.PenWidth, s.PenStyle = arr(cv.PenColor), cv.PenWidth, int(cv.PenStyle)
 	s.Sensitivity, s.Smoothing, s.Taper, s.SnapShapes = cv.Ink.Sensitivity, cv.Ink.Smoothing, cv.Ink.Taper, cv.SnapShapes
@@ -1589,17 +1589,19 @@ func (a *App) layout(gtx C) {
 		a.liveHomeClicks(gtx) // Create room, Join room
 		a.handleClicks(gtx)   // menu items
 		a.updateTitle()
-		a.homeView(gtx)
-		a.joinDialog(gtx)
-		a.leaving(gtx) // the notebook shrinking back into Home
-		a.startHomeTour()
-		if a.tourUI.on && a.tourUI.home {
-			drainBlocker(gtx)
-			block(gtx, image.Rectangle{Max: gtx.Constraints.Max}, 0) // only the tour card takes clicks
-			a.tour(gtx)
-		}
-		a.shortcutsSheet(gtx)
-		a.barPanel(gtx)
+		a.drawBehindPalette(gtx, func(gtx C) {
+			a.homeView(gtx)
+			a.joinDialog(gtx)
+			a.leaving(gtx) // the notebook shrinking back into Home
+			a.startHomeTour()
+			if a.tourUI.on && a.tourUI.home {
+				drainBlocker(gtx)
+				block(gtx, image.Rectangle{Max: gtx.Constraints.Max}, 0) // only the tour card takes clicks
+				a.tour(gtx)
+			}
+			a.shortcutsSheet(gtx)
+			a.barPanel(gtx)
+		})
 		a.palette(gtx)
 		a.enter.home, a.enter.seen = true, true
 		return
@@ -1628,33 +1630,35 @@ func (a *App) layout(gtx C) {
 	// The page gets the whole window; every control floats on top.
 	drainBlocker(gtx)
 	a.trackPointer(gtx)
-	paint.Fill(gtx.Ops, canvas.DeskColor)
-	if !a.pageGrid.on {
-		a.canvasArea(gtx)
-	}
-	a.pageGridView(gtx)
-	// A pass-through layer over everything sees where the pointer is
-	// (to reveal corner controls) without taking clicks from anything.
-	pass := pointer.PassOp{}.Push(gtx.Ops)
-	area := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
-	event.Op(gtx.Ops, &a.pointerAt)
-	area.Pop()
-	pass.Pop()
-	{
-		full := gtx.Constraints.Max // the menu unfolds from the ☰ button
-		a.pop(gtx, &a.showMenu, popOpen(&a.showMenu), popFrom(f32.Pt(float32(gtx.Dp(30)), float32(full.Y-gtx.Dp(40)))), a.menu)
-	}
-	a.settingsOver(gtx)
-	a.shortcutsSheet(gtx)
-	if a.tourUI.on && !a.tourUI.home {
-		a.tour(gtx)
-	}
-	a.exportDialog(gtx)
-	a.pngExportDialog(gtx)
-	a.linkDialog(gtx)
-	a.graphDialog(gtx)
-	a.barPanel(gtx)
-	a.calcDialog(gtx)
+	a.drawBehindPalette(gtx, func(gtx C) {
+		paint.Fill(gtx.Ops, canvas.DeskColor)
+		if !a.pageGrid.on {
+			a.canvasArea(gtx)
+		}
+		a.pageGridView(gtx)
+		// A pass-through layer over everything sees where the pointer is
+		// (to reveal corner controls) without taking clicks from anything.
+		pass := pointer.PassOp{}.Push(gtx.Ops)
+		area := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
+		event.Op(gtx.Ops, &a.pointerAt)
+		area.Pop()
+		pass.Pop()
+		{
+			full := gtx.Constraints.Max // the menu unfolds from the ☰ button
+			a.pop(gtx, &a.showMenu, popOpen(&a.showMenu), popFrom(f32.Pt(float32(gtx.Dp(30)), float32(full.Y-gtx.Dp(40)))), a.menu)
+		}
+		a.settingsOver(gtx)
+		a.shortcutsSheet(gtx)
+		if a.tourUI.on && !a.tourUI.home {
+			a.tour(gtx)
+		}
+		a.exportDialog(gtx)
+		a.pngExportDialog(gtx)
+		a.linkDialog(gtx)
+		a.graphDialog(gtx)
+		a.barPanel(gtx)
+		a.calcDialog(gtx)
+	})
 	a.palette(gtx)
 }
 
@@ -2105,7 +2109,7 @@ func (a *App) runAction(gtx C, act action) {
 		a.toggleTheme()
 	case actNextPen:
 		a.cv.SetTool(canvas.Pen)
-		a.cv.PenStyle = (a.cv.PenStyle + 1) % ink.Style(len(ink.StyleNames))
+		a.cv.PenStyle = ink.NextStyle(a.cv.PenStyle)
 		a.notify(styleTitle[a.cv.PenStyle])
 	case actFirstPage:
 		a.cv.ScrollToPage(0)

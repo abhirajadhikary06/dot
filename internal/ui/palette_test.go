@@ -19,6 +19,8 @@ import (
 
 	"dot/internal/canvas"
 	"dot/internal/document"
+	"dot/internal/ink"
+	"dot/internal/marks"
 	"dot/internal/settings"
 )
 
@@ -362,4 +364,191 @@ func TestSearchIntroSnapshot(t *testing.T) {
 	k.cfg.SearchIntroDone = true
 	k.openShortcuts()
 	shot("shortcuts-sheet")
+}
+
+func TestPaletteExtendedSearch(t *testing.T) {
+	defer func() {
+		accentName = ""
+		lastDarkTheme, lastLightTheme = "dark", "light"
+		applyThemeNamed("dark", nil)
+	}()
+	k := newPaletteApp(t)
+	k.home = false
+	var ops op.Ops
+	gtx := layout.Context{Ops: &ops, Now: time.Now()}
+	runQuery := func(q, wantSub string) paletteItem {
+		t.Helper()
+		k.openPalette()
+		k.paletteUI.field.SetText(q)
+		k.refilterPalette()
+		for i, it := range k.paletteUI.found {
+			if strings.Contains(strings.ToLower(it.label), strings.ToLower(wantSub)) {
+				k.runPalette(gtx, i)
+				return it
+			}
+		}
+		t.Fatalf("query %q did not match %q", q, wantSub)
+		return paletteItem{}
+	}
+
+	// Themes & accents.
+	runQuery("crimson", "Velvet crimson")
+	if currentThemeName() != "crimson" {
+		t.Errorf("palette theme = %q, want crimson", currentThemeName())
+	}
+	runQuery("matcha", "Matcha glass")
+	if currentThemeName() != "matcha" || !lightTheme {
+		t.Errorf("palette theme = %q (light=%v), want matcha", currentThemeName(), lightTheme)
+	}
+	runQuery("accent green", "Accent: Green")
+	if accentName != "green" {
+		t.Errorf("accentName = %q, want green", accentName)
+	}
+
+	// Pen styles, favourite pens & shapes inside a notebook.
+	runQuery("glitter", "Glitter pen")
+	if k.cv.Tool != canvas.Pen || k.cv.PenStyle != ink.Glitter {
+		t.Errorf("pen tool=%v style=%v, want Glitter", k.cv.Tool, k.cv.PenStyle)
+	}
+	runQuery("hexagon", "Shape: Hexagon")
+	if k.cv.Tool != canvas.Shape || k.cv.ShapeKind != ink.Hexagon {
+		t.Errorf("shape tool=%v kind=%v, want Hexagon", k.cv.Tool, k.cv.ShapeKind)
+	}
+
+	// Page ruling & page jump.
+	k.doc.Pages = append(k.doc.Pages,
+		document.NewPage(a4W, a4H, document.StylePlain, document.White),
+		document.NewPage(a4W, a4H, document.StylePlain, document.White),
+		document.NewPage(a4W, a4H, document.StylePlain, document.White),
+	)
+	k.setDocument(k.doc, k.path)
+	k.fullFrame(&ops, image.Pt(1200, 800), 1)
+	k.openPalette()
+	k.paletteUI.field.SetText("page 3")
+	k.refilterPalette()
+	if len(k.paletteUI.found) == 0 || k.paletteUI.found[0].label != "Go to page 3" {
+		t.Fatalf("page jump got %v", k.paletteUI.found)
+	}
+	k.runPalette(gtx, 0)
+	for range 30 {
+		if k.cv.Current() == 2 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+		k.fullFrame(&ops, image.Pt(1200, 800), 1)
+	}
+	if k.cv.Current() != 2 {
+		t.Errorf("Current() = %d, want 2 (page 3)", k.cv.Current())
+	}
+
+	// Instant calculator / unit converter.
+	k.openPalette()
+	k.paletteUI.field.SetText("100 cm to m")
+	k.refilterPalette()
+	if len(k.paletteUI.found) == 0 || k.paletteUI.found[0].label != "= 1 m" {
+		t.Fatalf("calc got %v", k.paletteUI.found)
+	}
+
+	// Templates, folders & #tags.
+	runQuery("cornell", "New: Cornell notes")
+	if len(k.doc.Pages) == 0 {
+		t.Fatal("template created empty doc")
+	}
+
+	dir := k.cfg.Dir()
+	sub := filepath.Join(dir, "Physics")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	notePath := filepath.Join(sub, "Optics.dott")
+	f, err := os.Create(notePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = document.Save(f, document.New())
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	marks.Load()
+	defer marks.Load()
+	if err := marks.AddTags(notePath, "physics"); err != nil {
+		t.Fatal(err)
+	}
+	k.paletteUI.notes = listNotebooks(dir)
+	k.paletteUI.field.SetText("#physics")
+	k.refilterPalette()
+	if len(k.paletteUI.found) == 0 || k.paletteUI.found[0].label != "#physics" {
+		t.Fatalf("#tag got %v", k.paletteUI.found)
+	}
+	k.runPalette(gtx, 0)
+	if !k.home || k.homeUI.search.Text() != "#physics" {
+		t.Errorf("after #tag: home=%v search=%q", k.home, k.homeUI.search.Text())
+	}
+
+	k.openPalette()
+	k.paletteUI.notes = listNotebooks(dir)
+	k.paletteUI.field.SetText("Physics")
+	k.refilterPalette()
+	foundFolder := false
+	for i, it := range k.paletteUI.found {
+		if it.kind == palLibrary && it.label == "Physics" {
+			foundFolder = true
+			k.runPalette(gtx, i)
+			break
+		}
+	}
+	if !foundFolder {
+		t.Fatal("folder Physics not found in palette")
+	}
+	if k.homeDir() != sub {
+		t.Errorf("homeDir() = %q, want %q", k.homeDir(), sub)
+	}
+}
+
+func TestPaletteBlurHelper(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 20, 20))
+	for i := 0; i < len(img.Pix); i += 4 {
+		img.Pix[i+3] = 0xff
+	}
+	img.Pix[10*img.Stride+10*4] = 250 // bright impulse at center
+	boxBlurRGBA(img, 2)
+	center := img.Pix[10*img.Stride+10*4]
+	neighbor := img.Pix[10*img.Stride+11*4]
+	if center == 250 || center == 0 || neighbor == 0 {
+		t.Fatalf("unexpected blur values center=%d neighbor=%d", center, neighbor)
+	}
+}
+
+func TestPaletteClosingAnimation(t *testing.T) {
+	k := newPaletteApp(t)
+	var ops op.Ops
+	size := image.Pt(1200, 800)
+	k.fullFrame(&ops, size, 1)
+
+	k.press(kSC, "P")
+	k.fullFrame(&ops, size, 1)
+	if !k.paletteUI.on || k.paletteUI.lastW == 0 {
+		t.Fatalf("palette failed to lay out: on=%v lastW=%d", k.paletteUI.on, k.paletteUI.lastW)
+	}
+	k.press(0, key.NameEscape)
+	if k.paletteUI.on {
+		t.Fatal("Esc should immediately clear paletteUI.on")
+	}
+	if !k.paletteUI.closing {
+		t.Fatal("Esc should start closing animation")
+	}
+	// Render across fold, veil+shrink, dot fade, and completion without panicking.
+	for _, frac := range []float32{0.20, 0.55, 0.88} {
+		k.paletteUI.closeAt = time.Now().Add(-time.Duration(float32(paletteClose) * frac))
+		k.fullFrame(&ops, size, 1)
+		if !k.paletteUI.closing {
+			t.Fatalf("closing stopped early at frac=%.2f", frac)
+		}
+	}
+	k.paletteUI.closeAt = time.Now().Add(-paletteClose - time.Millisecond)
+	k.fullFrame(&ops, size, 1)
+	if k.paletteUI.closing {
+		t.Fatal("closing animation did not finish after paletteClose elapsed")
+	}
 }

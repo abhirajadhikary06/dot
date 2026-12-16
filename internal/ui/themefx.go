@@ -28,7 +28,7 @@ type frameFX struct {
 	fadeAt   time.Time
 }
 
-func themeLook() string { return themeName(lightTheme) + "/" + accentName }
+func themeLook() string { return currentThemeName() + "/" + accentName }
 
 // next is the ops to draw this frame into.
 func (f *frameFX) next() *op.Ops {

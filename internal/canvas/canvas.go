@@ -344,6 +344,7 @@ func New(doc *document.Document, hist *document.History, in *input.Provider, th 
 		Tool:             Pen,
 		PenColor:         color.NRGBA{0x10, 0x10, 0x10, 0xff},
 		PenWidth:         1.41,
+		PenStyle:         ink.Ballpoint,
 		Ink:              ink.DefaultConfig(),
 		HighlighterColor: color.NRGBA{0xff, 0xe0, 0x00, 0x7f},
 		HighlighterWidth: 8.5,

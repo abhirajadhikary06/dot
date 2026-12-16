@@ -338,3 +338,72 @@ func TestSettingsOver(t *testing.T) {
 		t.Error("can't write after closing Settings")
 	}
 }
+
+func TestNamedThemes(t *testing.T) {
+	defer func() {
+		accentName = ""
+		lastDarkTheme, lastLightTheme = "dark", "light"
+		applyThemeNamed("dark", nil)
+	}()
+	k := newKeyApp(t, document.New())
+	a := k.App
+	if len(themes) < 8 {
+		t.Fatalf("got %d themes, want at least 8", len(themes))
+	}
+	for _, def := range themes {
+		a.setTheme(def.id)
+		if currentThemeName() != def.id {
+			t.Errorf("setTheme(%q) active=%q", def.id, currentThemeName())
+		}
+		if lightTheme != def.light {
+			t.Errorf("theme %q lightTheme=%v, want %v", def.id, lightTheme, def.light)
+		}
+		if got := settings.Load(); got.Theme != def.id {
+			t.Errorf("saved Theme=%q, want %q", got.Theme, def.id)
+		}
+		if wantLook := def.id + "/"; themeLook() != wantLook {
+			t.Errorf("themeLook()=%q, want %q", themeLook(), wantLook)
+		}
+	}
+	// Switching between dark/light remembers the latest choice on each side.
+	a.setTheme("crimson")
+	a.setTheme("matcha")
+	a.toggleTheme()
+	if currentThemeName() != "crimson" || lightTheme {
+		t.Errorf("toggle from matcha -> %q (light=%v), want crimson", currentThemeName(), lightTheme)
+	}
+	a.toggleTheme()
+	if currentThemeName() != "matcha" || !lightTheme {
+		t.Errorf("toggle from crimson -> %q (light=%v), want matcha", currentThemeName(), lightTheme)
+	}
+	// Reset restores Midnight ("dark") and clears accent.
+	accentName = "blue"
+	a.resetSettings()
+	if currentThemeName() != "dark" || lightTheme || accentName != "" {
+		t.Errorf("after reset: theme=%q light=%v accent=%q", currentThemeName(), lightTheme, accentName)
+	}
+
+	// Theme dropdown opens, renders cleanly, and closes upon selection.
+	a.home = true
+	a.openSettings()
+	var ops op.Ops
+	var r input.Router
+	step := func() {
+		ops.Reset()
+		gtx := layout.Context{Ops: &ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Now: time.Now(), Constraints: layout.Exact(image.Pt(1100, 1200)), Source: r.Source()}
+		a.settingsClicks(gtx)
+		a.settingsView(gtx)
+		r.Frame(&ops)
+	}
+	step()
+	a.settingsUI.themeDrop.Click()
+	step()
+	if !a.settingsUI.themeOpen {
+		t.Fatal("theme dropdown did not open on click")
+	}
+	a.settingsUI.themeBtn(3).Click() // Obsidian glass
+	step()
+	if a.settingsUI.themeOpen || currentThemeName() != themes[3].id {
+		t.Errorf("dropdown selection: open=%v theme=%q want %q", a.settingsUI.themeOpen, currentThemeName(), themes[3].id)
+	}
+}

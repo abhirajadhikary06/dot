@@ -80,7 +80,6 @@ type Reaction struct {
 	Emoji string
 	At    time.Time
 }
-}
 
 type sentMsg struct {
 	at time.Time

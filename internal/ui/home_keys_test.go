@@ -16,6 +16,7 @@ import (
 
 	"dot/internal/canvas"
 	"dot/internal/document"
+	"dot/internal/ink"
 	"dot/internal/marks"
 )
 
@@ -138,7 +139,7 @@ func TestHomeKeys(t *testing.T) {
 		t.Error("E should be the eraser")
 	}
 	press(0, "N")
-	if a.cv.Tool != canvas.Pen || a.cv.PenStyle != 1 {
+	if a.cv.Tool != canvas.Pen || a.cv.PenStyle != ink.Fountain {
 		t.Errorf("N: tool %v, pen %v", a.cv.Tool, a.cv.PenStyle)
 	}
 	press(kShift, "N")
