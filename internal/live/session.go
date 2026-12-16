@@ -62,7 +62,15 @@ type Session struct {
 	why             string           // why it ended
 	colors          int
 	defaultReadOnly bool
-	sent            []sentMsg // what this computer sent lately (see Recent)
+	sent            []sentMsg  // what this computer sent lately (see Recent)
+	reactions       []Reaction // transient emoji reactions, cleared on TakeReactions / End
+}
+
+// Reaction is one transient emoji reaction in a live room (never persisted).
+type Reaction struct {
+	From  Person
+	Emoji string
+	At    time.Time
 }
 
 type sentMsg struct {
@@ -586,6 +594,14 @@ func (s *Session) received(l *link, b []byte) {
 			return
 		case "snapshot", "peers":
 			return // only the host sends those
+		case "react":
+			if em := strings.TrimSpace(m.Emoji); em != "" {
+				sender := s.personByID(l.who.ID, l.who)
+				s.reactions = append(s.reactions, Reaction{From: sender, Emoji: em, At: time.Now()})
+				m.Emoji = em
+				s.forward(l, m)
+			}
+			return
 		case "cursor":
 			s.cursors[m.From] = m
 		case "op", "page", "pages", "asset":
@@ -618,6 +634,11 @@ func (s *Session) received(l *link, b []byte) {
 		}
 	case "cursor":
 		s.cursors[m.From] = m
+	case "react":
+		if em := strings.TrimSpace(m.Emoji); em != "" {
+			sender := s.personByID(m.From, Person{ID: m.From, Name: "Someone"})
+			s.reactions = append(s.reactions, Reaction{From: sender, Emoji: em, At: time.Now()})
+		}
 	case "bye":
 		if m.Stay { // the host left; the others carry on
 			l.retired = true
@@ -870,6 +891,47 @@ func (s *Session) Cursors() map[string]Msg {
 	return out
 }
 
+func (s *Session) personByID(id string, fallback Person) Person {
+	for _, p := range s.people {
+		if p.ID == id && id != "" {
+			return p
+		}
+	}
+	return fallback
+}
+
+// TakeReactions returns and clears transient emoji reactions received since last frame.
+func (s *Session) TakeReactions() []Reaction {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := s.reactions
+	s.reactions = nil
+	return out
+}
+
+// SendReaction broadcasts a transient emoji reaction to everyone in the room.
+func (s *Session) SendReaction(emoji string) {
+	emoji = strings.TrimSpace(emoji)
+	if emoji == "" {
+		return
+	}
+	now := time.Now()
+	s.mu.Lock()
+	if s.state == Ended {
+		s.mu.Unlock()
+		return
+	}
+	s.reactions = append(s.reactions, Reaction{From: s.Me, Emoji: emoji, At: now})
+	b, _ := json.Marshal(Msg{T: "react", From: s.Me.ID, Emoji: emoji})
+	for _, l := range s.links {
+		if l.ready || !s.hosting {
+			l.send(b)
+		}
+	}
+	s.mu.Unlock()
+	s.wake()
+}
+
 // State is how the session is: Connecting, Live or Ended (and why).
 func (s *Session) State() (string, string) {
 	s.mu.Lock()
@@ -892,6 +954,7 @@ func (s *Session) End() {
 	}
 	hosting := s.hosting
 	s.state = Ended
+	s.reactions = nil
 	s.mu.Unlock()
 	unregister(s)
 	go func() {
@@ -927,6 +990,7 @@ func (s *Session) Leave() {
 		links = append(links, l)
 	}
 	s.state = Ended
+	s.reactions = nil
 	s.mu.Unlock()
 	unregister(s)
 	go func() {
@@ -944,6 +1008,7 @@ func (s *Session) end(why string) {
 		return
 	}
 	s.state, s.why = Ended, why
+	s.reactions = nil
 	links := make([]*link, 0, len(s.links))
 	for _, l := range s.links {
 		links = append(links, l)

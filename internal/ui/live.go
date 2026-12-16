@@ -76,6 +76,9 @@ type liveState struct {
 	list                         widget.List
 	allWrite                     widget.Bool
 	peerWrites                   map[string]*widget.Bool
+	reactBtns                    [6]widget.Clickable
+	reactions                    []liveReaction
+	reactLane                    int
 	err                          string
 	busy                         string // "" or what's being done: "Starting the room…"
 
@@ -95,6 +98,15 @@ type liveState struct {
 	who func() (live.Person, bool)
 	via func(live.Person) live.Signaler
 }
+
+type liveReaction struct {
+	from  live.Person
+	emoji string
+	at    time.Time
+	lane  int
+}
+
+var reactionEmojis = [6]string{"👍", "❤️", "🎉", "😂", "👏", "🔥"}
 
 func (a *App) liveMe() (live.Person, bool) {
 	if a.liveUI.who != nil {
@@ -153,7 +165,7 @@ func (a *App) liveFrame(gtx C) {
 	}
 	if s.doc != nil && a.doc != s.doc { // another notebook opened: the others carry on
 		sess.Leave()
-		s.s, s.tr, s.doc = nil, nil, nil
+		s.s, s.tr, s.doc, s.reactions = nil, nil, nil, nil
 		a.notify("You left the live session; the others carry on")
 		return
 	}
@@ -196,10 +208,14 @@ func (a *App) liveFrame(gtx C) {
 			}()
 		}
 	}
+	for _, r := range sess.TakeReactions() {
+		s.reactions = append(s.reactions, liveReaction{from: r.From, emoji: r.Emoji, at: gtx.Now, lane: s.reactLane})
+		s.reactLane = (s.reactLane + 1) % 6
+	}
 	a.cv.Others = a.othersWork
 	a.sendCursor(gtx)
 	if st, why := sess.State(); st == live.Ended {
-		s.s, s.tr, s.doc = nil, nil, nil
+		s.s, s.tr, s.doc, s.reactions = nil, nil, nil, nil
 		a.cv.ReadOnly = false
 		if a.liveGuest() {
 			a.guestDone(sentence(why))
@@ -553,6 +569,11 @@ func (a *App) liveClicks(gtx C) {
 		s.on = false
 		a.openSettings()
 	}
+	for i, em := range reactionEmojis {
+		if s.reactBtns[i].Clicked(gtx) && s.s != nil {
+			s.s.SendReaction(em)
+		}
+	}
 }
 
 // codeSubmitted: Return was pressed in the code field.
@@ -647,7 +668,7 @@ func (a *App) livePanel(gtx C) D {
 		}, gap(10), words("Their computer sends the notebook straight to yours.", cMuted), gap(14),
 			func(gtx C) D { return a.flatButton(gtx, &s.end, gClose, "Cancel", false) })
 	case on:
-		parts = append(parts, a.codeCard(gtx), gap(14))
+		parts = append(parts, a.codeCard(gtx), gap(10), a.reactionBar(), gap(12))
 		if s.s.Hosting() && s.s.Resting() {
 			parts = append(parts, words("Resting: no one has written for 10 minutes, so dot!'s server isn't being asked anything. You carry on as usual; new people can join again as soon as anyone writes.", cMuted), gap(12))
 		}
@@ -1042,4 +1063,82 @@ func (a *App) roomLook() sideLook {
 		return sideLook{on: true, tip: "In a room · code " + a.liveUI.s.Code()}
 	}
 	return sideLook{tip: "Work on a new notebook with friends, live"}
+}
+
+func (a *App) reactionBar() layout.Widget {
+	return func(gtx C) D {
+		s := &a.liveUI
+		var ws []layout.Widget
+		for i, em := range reactionEmojis {
+			idx, emoji := i, em
+			ws = append(ws, func(gtx C) D {
+				return a.chip(gtx, &s.reactBtns[idx], emoji, false)
+			})
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx C) D {
+					return a.text(gtx, "REACTIONS", cMuted, 11)
+				})
+			}),
+			layout.Rigid(func(gtx C) D { return flow(gtx, ws...) }),
+		)
+	}
+}
+
+// liveReactions draws floating, fading emoji reactions over the canvas.
+func (a *App) liveReactions(gtx C) {
+	s := &a.liveUI
+	if len(s.reactions) == 0 {
+		return
+	}
+	const life = 2800 * time.Millisecond
+	const fade = 700 * time.Millisecond
+	keep := s.reactions[:0]
+	for _, r := range s.reactions {
+		age := gtx.Now.Sub(r.at)
+		if age < 0 {
+			age = 0
+		}
+		if age >= life {
+			continue
+		}
+		keep = append(keep, r)
+		p := float32(age) / float32(life)
+		alpha := uint8(0xff)
+		if rem := life - age; rem < fade {
+			alpha = uint8(float32(rem) / float32(fade) * 255)
+		}
+		rise := int(float32(gtx.Dp(120)) * p)
+		baseX := gtx.Constraints.Max.X/2 - gtx.Dp(120) + r.lane*gtx.Dp(48)
+		baseY := gtx.Constraints.Max.Y - gtx.Dp(84) - rise
+		col := r.from.ColorOf()
+		col.A = alpha
+		txtCol := cText
+		txtCol.A = alpha
+		bg := cSurface
+		bg.A = uint8(float32(0xec) * float32(alpha) / 255)
+		border := cBorder
+		border.A = alpha
+
+		m := recordWidget(gtx, func(gtx C) D {
+			return layout.Inset{Top: 5, Bottom: 5, Left: 9, Right: 10}.Layout(gtx, func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return a.text(gtx, r.emoji, txtCol, 16) }),
+					layout.Rigid(layout.Spacer{Width: 6}.Layout),
+					layout.Rigid(func(gtx C) D { return a.text(gtx, r.from.First(), col, 12) }),
+				)
+			})
+		})
+		t := offset(gtx, baseX, baseY)
+		rc := image.Rectangle{Max: m.dims.Size}
+		paint.FillShape(gtx.Ops, bg, clip.UniformRRect(rc, gtx.Dp(14)).Op(gtx.Ops))
+		paint.FillShape(gtx.Ops, border, clip.Stroke{Path: clip.UniformRRect(rc, gtx.Dp(14)).Path(gtx.Ops), Width: 1}.Op())
+		m.call.Add(gtx.Ops)
+		t.Pop()
+	}
+	s.reactions = keep
+	if len(s.reactions) > 0 {
+		gtx.Execute(op.InvalidateCmd{})
+	}
 }

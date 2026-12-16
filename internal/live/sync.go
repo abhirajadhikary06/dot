@@ -52,6 +52,9 @@ type Msg struct {
 	// hello, peers: who's here.
 	Who   *Person  `json:"who,omitempty"`
 	Peers []Person `json:"peers,omitempty"`
+
+	// react: transient emoji reaction in a live room.
+	Emoji string `json:"emoji,omitempty"`
 	// bye: the host is leaving but the others carry on, with a new host.
 	Stay bool `json:"stay,omitempty"`
 
