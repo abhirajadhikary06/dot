@@ -24,7 +24,7 @@ export default function Hero() {
       <div className="grid-bg" />
       <div className="wrap" style={{ position: "relative", textAlign: "center" }}>
         <motion.a
-          href="#leaderboard"
+          href="#new"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
@@ -34,7 +34,7 @@ export default function Hero() {
           }}
         >
           <span style={{ background: "var(--grad)", color: "#fff", fontWeight: 700, fontSize: 12, padding: "3px 10px", borderRadius: 999, whiteSpace: "nowrap" }}>New in {VERSION}</span>
-          A new Home, Settings &amp; smoother buttons
+          Live Room chat, faster updates &amp; 3D graphs
           <span aria-hidden>→</span>
         </motion.a>
 

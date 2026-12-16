@@ -259,7 +259,7 @@ const ROOM_STEPS = [
   ["Create room", "on Home; you get a code like K7PQ-3MXA"],
   ["Share the code", "WhatsApp, Slack, anything"],
   ["Join room", "your friend types it: the notebook opens for them"],
-  ["Write together", "strokes, moves and typing show as they happen"],
+  ["Write & chat together", "strokes, moves, typing and ephemeral in-session chat show as they happen"],
   ["Leave any time", "your copy is saved on your own computer"],
 ];
 function LiveTile() {
