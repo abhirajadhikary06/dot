@@ -160,8 +160,23 @@ func getPackCatalogue() ([]stickerPack, error) {
 	}
 	packs := m.Packs[:0]
 	for _, p := range m.Packs {
-		if p.ID == "" || !strings.HasPrefix(p.URL, "https://") {
+		if p.ID == "" {
 			continue
+		}
+		if len(p.Stickers) > 0 {
+			// A pack of direct pictures: every one must be https.
+			ok := true
+			for _, s := range p.Stickers {
+				if !strings.HasPrefix(s.URL, "https://") {
+					ok = false
+					break
+				}
+			}
+			if !ok {
+				continue
+			}
+		} else if !strings.HasPrefix(p.URL, "https://") {
+			continue // a zip pack without a usable address
 		}
 		packs = append(packs, p)
 	}

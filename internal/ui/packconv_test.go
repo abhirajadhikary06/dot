@@ -45,3 +45,18 @@ func TestImageStickerEndToEnd(t *testing.T) {
 		os.Remove(f)
 	}
 }
+
+func TestLiveCatalogue(t *testing.T) {
+	packs, err := getPackCatalogue()
+	if err != nil {
+		t.Skipf("no network: %v", err)
+	}
+	if len(packs) == 0 {
+		t.Fatal("live packs.json parsed to zero packs")
+	}
+	for _, p := range packs {
+		if len(p.Stickers) == 0 && p.URL == "" {
+			t.Fatalf("pack %q has neither stickers nor a zip URL", p.ID)
+		}
+	}
+}
