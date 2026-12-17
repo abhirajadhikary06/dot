@@ -471,6 +471,7 @@ type App struct {
 	favAdd                                 widget.Clickable
 	favRowW                                int // px, for the tour to find the colour button
 	stickerUI                              stickerState
+	packUI                                 packState
 	templates                              []*template
 	presets                                []*template // in Page setup
 	stickersBtn, selSticker                widget.Clickable
@@ -1655,6 +1656,7 @@ func (a *App) layout(gtx C) {
 		a.exportDialog(gtx)
 		a.pngExportDialog(gtx)
 		a.linkDialog(gtx)
+		a.packDialog(gtx)
 		a.graphDialog(gtx)
 		a.barPanel(gtx)
 		a.calcDialog(gtx)

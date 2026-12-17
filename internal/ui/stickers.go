@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"gioui.org/f32"
@@ -18,6 +20,7 @@ import (
 
 	"dot/internal/canvas"
 	"dot/internal/document"
+	"dot/internal/export"
 	"dot/internal/settings"
 )
 
@@ -31,14 +34,16 @@ type sticker struct {
 	bounds document.Rect
 	use    widget.Clickable
 	del    widget.Clickable
+	dl     widget.Clickable
 }
 
 type stickerState struct {
-	on     bool
-	loaded bool
-	list   []*sticker
-	scroll widget.List
-	close  widget.Clickable
+	on       bool
+	loaded   bool
+	list     []*sticker
+	scroll   widget.List
+	close    widget.Clickable
+	getPacks widget.Clickable // download packs from the internet (desktop only)
 }
 
 func (a *App) loadStickers() {
@@ -100,10 +105,27 @@ func (a *App) saveSticker() {
 	a.notify("Saved to stickers")
 }
 
+// downloadSticker saves the sticker as a PNG picture file.
+func (a *App) downloadSticker(st *sticker) {
+	data, err := export.ItemsPNG(st.items, 4)
+	if err != nil {
+		a.notify("Couldn't export the sticker: " + err.Error())
+		return
+	}
+	name := "sticker"
+	if n, err := strconv.ParseInt(strings.TrimSuffix(filepath.Base(st.path), ".xopp"), 10, 64); err == nil {
+		name = "sticker " + time.Unix(0, n).Format("2006-01-02 15.04")
+	}
+	a.exportBytes(name+".png", data, "Sticker downloaded as PNG")
+}
+
 func (a *App) stickerClicks(gtx C) {
 	s := &a.stickerUI
 	if s.close.Clicked(gtx) {
 		s.on = false
+	}
+	if !touchUI && s.getPacks.Clicked(gtx) {
+		a.openPackDialog()
 	}
 	for _, st := range s.list {
 		if st.use.Clicked(gtx) {
@@ -112,6 +134,9 @@ func (a *App) stickerClicks(gtx C) {
 		if st.del.Clicked(gtx) {
 			os.Remove(st.path)
 			s.loaded = false
+		}
+		if st.dl.Clicked(gtx) {
+			a.downloadSticker(st)
 		}
 	}
 }
@@ -124,16 +149,20 @@ func (a *App) stickerPanel(gtx C) D {
 	s.scroll.Axis = layout.Vertical
 	gtx = floating(gtx, 300)
 	head := func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		ch := []layout.FlexChild{
 			layout.Flexed(1, func(gtx C) D {
 				l := material.H6(a.th, "Stickers")
 				l.Color = cText
 				return l.Layout(gtx)
 			}),
-			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &s.close, gClose, false, "Close") }),
-		)
+		}
+		if !touchUI { // sticker packs come from the internet: desktop only
+			ch = append(ch, layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &s.getPacks, gDownload, false, "Get sticker packs") }))
+		}
+		ch = append(ch, layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &s.close, gClose, false, "Close") }))
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, ch...)
 	}
-	hint := "Click one to drop it in the middle of the page. To add your own, select anything and press ☆ on the selection bar."
+	hint := "Click one to drop it in the middle of the page. To add your own, select anything and press ☆ on the selection bar. Hover a sticker to download it as a picture or delete it."
 	const cols = 3
 	rows := (len(s.list) + cols - 1) / cols
 	return layout.Inset{Top: 8, Left: 16, Right: 12, Bottom: 12}.Layout(gtx, func(gtx C) D {
@@ -185,7 +214,7 @@ func (a *App) stickerTile(gtx C, st *sticker, w int) D {
 		cl.Pop()
 		return D{Size: r.Max}
 	})
-	if st.use.Hovered() || st.del.Hovered() {
+	if st.use.Hovered() || st.del.Hovered() || st.dl.Hovered() {
 		x := gtx.Dp(18)
 		t := op.Offset(image.Pt(w-x-gtx.Dp(4), gtx.Dp(4))).Push(gtx.Ops)
 		st.del.Layout(gtx, func(gtx C) D {
@@ -200,6 +229,19 @@ func (a *App) stickerTile(gtx C, st *sticker, w int) D {
 			return D{Size: r.Max}
 		})
 		t.Pop()
+		d := op.Offset(image.Pt(w-2*x-gtx.Dp(8), gtx.Dp(4))).Push(gtx.Ops)
+		st.dl.Layout(gtx, func(gtx C) D {
+			r := image.Rectangle{Max: image.Pt(x, x)}
+			paint.FillShape(gtx.Ops, cAccent, clip.Ellipse(r).Op(gtx.Ops))
+			t := op.Offset(image.Pt(gtx.Dp(3), gtx.Dp(3))).Push(gtx.Ops)
+			gDownload(gtx, x-gtx.Dp(6), cWhite)
+			t.Pop()
+			if st.dl.Hovered() {
+				a.tooltip(gtx, "Download as PNG", image.Pt(x/2, x+gtx.Dp(4)))
+			}
+			return D{Size: r.Max}
+		})
+		d.Pop()
 	}
 	return d
 }

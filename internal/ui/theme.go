@@ -176,6 +176,7 @@ var (
 	gSetup     = iconGlyph(icons.ActionDescription)
 	gAdd       = iconGlyph(icons.ContentAdd)
 	gDelete    = iconGlyph(icons.ActionDelete)
+	gDownload  = iconGlyph(icons.FileFileDownload)
 	gCopy      = iconGlyph(icons.ContentContentCopy)
 	gRotateLeft  = iconGlyph(icons.ImageRotateLeft)
 	gRotateRight = iconGlyph(icons.ImageRotateRight)
