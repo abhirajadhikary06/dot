@@ -1899,6 +1899,612 @@
           "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f004.png"
         }
       ]
+    },
+    {
+      "id": "flat-office",
+      "name": "Office & Business (flat)",
+      "description": "Meetings, paperwork and phones, flat style",
+      "count": 30,
+      "version": 1,
+      "license": "MIT (Icons8 Flat Color Icons)",
+      "stickers": [
+        {
+          "name": "business",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/business.svg"
+        },
+        {
+          "name": "businessman",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/businessman.svg"
+        },
+        {
+          "name": "businesswoman",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/businesswoman.svg"
+        },
+        {
+          "name": "briefcase",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/briefcase.svg"
+        },
+        {
+          "name": "calculator",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/calculator.svg"
+        },
+        {
+          "name": "calendar",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/calendar.svg"
+        },
+        {
+          "name": "clock",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/clock.svg"
+        },
+        {
+          "name": "alarm clock",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/alarm_clock.svg"
+        },
+        {
+          "name": "organization",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/organization.svg"
+        },
+        {
+          "name": "department",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/department.svg"
+        },
+        {
+          "name": "workflow",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/workflow.svg"
+        },
+        {
+          "name": "process",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/process.svg"
+        },
+        {
+          "name": "planner",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/planner.svg"
+        },
+        {
+          "name": "todo list",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/todo_list.svg"
+        },
+        {
+          "name": "survey",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/survey.svg"
+        },
+        {
+          "name": "filing cabinet",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/filing_cabinet.svg"
+        },
+        {
+          "name": "phone",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/phone.svg"
+        },
+        {
+          "name": "voicemail",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/voicemail.svg"
+        },
+        {
+          "name": "headset",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/headset.svg"
+        },
+        {
+          "name": "customer support",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/customer_support.svg"
+        },
+        {
+          "name": "conference call",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/conference_call.svg"
+        },
+        {
+          "name": "video call",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/video_call.svg"
+        },
+        {
+          "name": "print",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/print.svg"
+        },
+        {
+          "name": "folder",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/folder.svg"
+        },
+        {
+          "name": "opened folder",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/opened_folder.svg"
+        },
+        {
+          "name": "document",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/document.svg"
+        },
+        {
+          "name": "template",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/template.svg"
+        },
+        {
+          "name": "signature",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/signature.svg"
+        },
+        {
+          "name": "approve",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/approve.svg"
+        },
+        {
+          "name": "fine print",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/fine_print.svg"
+        }
+      ]
+    },
+    {
+      "id": "flat-media",
+      "name": "Photo & Video (flat)",
+      "description": "Cameras, film and music, flat style",
+      "count": 24,
+      "version": 1,
+      "license": "MIT (Icons8 Flat Color Icons)",
+      "stickers": [
+        {
+          "name": "camera",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/camera.svg"
+        },
+        {
+          "name": "compact camera",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/compact_camera.svg"
+        },
+        {
+          "name": "old time camera",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/old_time_camera.svg"
+        },
+        {
+          "name": "camcorder",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/camcorder.svg"
+        },
+        {
+          "name": "camcorder pro",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/camcorder_pro.svg"
+        },
+        {
+          "name": "film reel",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/film_reel.svg"
+        },
+        {
+          "name": "film",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/film.svg"
+        },
+        {
+          "name": "clapperboard",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/clapperboard.svg"
+        },
+        {
+          "name": "gallery",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/gallery.svg"
+        },
+        {
+          "name": "photo reel",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/photo_reel.svg"
+        },
+        {
+          "name": "stack of photos",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/stack_of_photos.svg"
+        },
+        {
+          "name": "panorama",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/panorama.svg"
+        },
+        {
+          "name": "music",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/music.svg"
+        },
+        {
+          "name": "voice presentation",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/voice_presentation.svg"
+        },
+        {
+          "name": "audio file",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/audio_file.svg"
+        },
+        {
+          "name": "video file",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/video_file.svg"
+        },
+        {
+          "name": "video projector",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/video_projector.svg"
+        },
+        {
+          "name": "multiple cameras",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/multiple_cameras.svg"
+        },
+        {
+          "name": "selfie",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/selfie.svg"
+        },
+        {
+          "name": "camera addon",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/camera_addon.svg"
+        },
+        {
+          "name": "camera identification",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/camera_identification.svg"
+        },
+        {
+          "name": "sound recording copyright",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/sound_recording_copyright.svg"
+        },
+        {
+          "name": "flash on",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/flash_on.svg"
+        },
+        {
+          "name": "flash off",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/flash_off.svg"
+        }
+      ]
+    },
+    {
+      "id": "flat-dev",
+      "name": "Hardware & Tech (flat)",
+      "description": "Devices, chips and data, flat style",
+      "count": 27,
+      "version": 1,
+      "license": "MIT (Icons8 Flat Color Icons)",
+      "stickers": [
+        {
+          "name": "command line",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/command_line.svg"
+        },
+        {
+          "name": "linux",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/linux.svg"
+        },
+        {
+          "name": "debian",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/debian.svg"
+        },
+        {
+          "name": "android os",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/android_os.svg"
+        },
+        {
+          "name": "iphone",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/iphone.svg"
+        },
+        {
+          "name": "ipad",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/ipad.svg"
+        },
+        {
+          "name": "smartphone tablet",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/smartphone_tablet.svg"
+        },
+        {
+          "name": "touchscreen smartphone",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/touchscreen_smartphone.svg"
+        },
+        {
+          "name": "phone android",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/phone_android.svg"
+        },
+        {
+          "name": "cell phone",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/cell_phone.svg"
+        },
+        {
+          "name": "sim card",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/sim_card.svg"
+        },
+        {
+          "name": "nfc sign",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/nfc_sign.svg"
+        },
+        {
+          "name": "usb",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/usb.svg"
+        },
+        {
+          "name": "wi-fi logo",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/wi-fi_logo.svg"
+        },
+        {
+          "name": "circuit",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/circuit.svg"
+        },
+        {
+          "name": "capacitor",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/capacitor.svg"
+        },
+        {
+          "name": "crystal oscillator",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/crystal_oscillator.svg"
+        },
+        {
+          "name": "electrical sensor",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/electrical_sensor.svg"
+        },
+        {
+          "name": "electronics",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/electronics.svg"
+        },
+        {
+          "name": "electro devices",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/electro_devices.svg"
+        },
+        {
+          "name": "integrated webcam",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/integrated_webcam.svg"
+        },
+        {
+          "name": "data configuration",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/data_configuration.svg"
+        },
+        {
+          "name": "data encryption",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/data_encryption.svg"
+        },
+        {
+          "name": "data protection",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/data_protection.svg"
+        },
+        {
+          "name": "data backup",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/data_backup.svg"
+        },
+        {
+          "name": "data recovery",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/data_recovery.svg"
+        },
+        {
+          "name": "database",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/database.svg"
+        }
+      ]
+    },
+    {
+      "id": "flat-charts",
+      "name": "Charts & Business Data (flat)",
+      "description": "Graphs, markets and plans, flat style",
+      "count": 26,
+      "version": 1,
+      "license": "MIT (Icons8 Flat Color Icons)",
+      "stickers": [
+        {
+          "name": "bar chart",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/bar_chart.svg"
+        },
+        {
+          "name": "pie chart",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/pie_chart.svg"
+        },
+        {
+          "name": "line chart",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/line_chart.svg"
+        },
+        {
+          "name": "area chart",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/area_chart.svg"
+        },
+        {
+          "name": "combo chart",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/combo_chart.svg"
+        },
+        {
+          "name": "doughnut chart",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/doughnut_chart.svg"
+        },
+        {
+          "name": "scatter plot",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/scatter_plot.svg"
+        },
+        {
+          "name": "heat map",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/heat_map.svg"
+        },
+        {
+          "name": "statistics",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/statistics.svg"
+        },
+        {
+          "name": "ratings",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/ratings.svg"
+        },
+        {
+          "name": "rating",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/rating.svg"
+        },
+        {
+          "name": "sales performance",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/sales_performance.svg"
+        },
+        {
+          "name": "candle sticks",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/candle_sticks.svg"
+        },
+        {
+          "name": "bullish",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/bullish.svg"
+        },
+        {
+          "name": "bearish",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/bearish.svg"
+        },
+        {
+          "name": "debt",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/debt.svg"
+        },
+        {
+          "name": "currency exchange",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/currency_exchange.svg"
+        },
+        {
+          "name": "money transfer",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/money_transfer.svg"
+        },
+        {
+          "name": "tree structure",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/tree_structure.svg"
+        },
+        {
+          "name": "flow chart",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/flow_chart.svg"
+        },
+        {
+          "name": "mind map",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/mind_map.svg"
+        },
+        {
+          "name": "timeline",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/timeline.svg"
+        },
+        {
+          "name": "serial tasks",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/serial_tasks.svg"
+        },
+        {
+          "name": "parallel tasks",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/parallel_tasks.svg"
+        },
+        {
+          "name": "grid",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/grid.svg"
+        },
+        {
+          "name": "list",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/list.svg"
+        }
+      ]
+    },
+    {
+      "id": "flat-extra",
+      "name": "Ideas & Symbols (flat)",
+      "description": "Ideas, locks and licences, flat style",
+      "count": 32,
+      "version": 1,
+      "license": "MIT (Icons8 Flat Color Icons)",
+      "stickers": [
+        {
+          "name": "idea",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/idea.svg"
+        },
+        {
+          "name": "like",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/like.svg"
+        },
+        {
+          "name": "dislike",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/dislike.svg"
+        },
+        {
+          "name": "puzzle",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/puzzle.svg"
+        },
+        {
+          "name": "questions",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/questions.svg"
+        },
+        {
+          "name": "faq",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/faq.svg"
+        },
+        {
+          "name": "answers",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/answers.svg"
+        },
+        {
+          "name": "info",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/info.svg"
+        },
+        {
+          "name": "feedback",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/feedback.svg"
+        },
+        {
+          "name": "support",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/support.svg"
+        },
+        {
+          "name": "decision",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/decision.svg"
+        },
+        {
+          "name": "good decision",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/good_decision.svg"
+        },
+        {
+          "name": "bad decision",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/bad_decision.svg"
+        },
+        {
+          "name": "neutral decision",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/neutral_decision.svg"
+        },
+        {
+          "name": "make decision",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/make_decision.svg"
+        },
+        {
+          "name": "vip",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/vip.svg"
+        },
+        {
+          "name": "donate",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/donate.svg"
+        },
+        {
+          "name": "paid",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/paid.svg"
+        },
+        {
+          "name": "shop",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/shop.svg"
+        },
+        {
+          "name": "reading ebook",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/reading_ebook.svg"
+        },
+        {
+          "name": "reading",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/reading.svg"
+        },
+        {
+          "name": "library",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/library.svg"
+        },
+        {
+          "name": "genealogy",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/genealogy.svg"
+        },
+        {
+          "name": "key",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/key.svg"
+        },
+        {
+          "name": "lock",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/lock.svg"
+        },
+        {
+          "name": "unlock",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/unlock.svg"
+        },
+        {
+          "name": "safe",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/safe.svg"
+        },
+        {
+          "name": "privacy",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/privacy.svg"
+        },
+        {
+          "name": "registered trademark",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/registered_trademark.svg"
+        },
+        {
+          "name": "copyright",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/copyright.svg"
+        },
+        {
+          "name": "service mark",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/service_mark.svg"
+        },
+        {
+          "name": "trademark",
+          "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/trademark.svg"
+        }
+      ]
     }
   ]
 }
