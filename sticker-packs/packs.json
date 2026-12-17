@@ -1373,6 +1373,532 @@
           "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f4e2.png"
         }
       ]
+    },
+    {
+      "id": "dev-browsers",
+      "name": "Browsers & Communication",
+      "description": "Browsers and chat apps",
+      "count": 5,
+      "version": 1,
+      "license": "MIT (devicon)",
+      "stickers": [
+        {
+          "name": "chrome",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/chrome/chrome-original.svg"
+        },
+        {
+          "name": "firefox",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/firefox/firefox-original.svg"
+        },
+        {
+          "name": "safari",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/safari/safari-original.svg"
+        },
+        {
+          "name": "opera",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/opera/opera-original.svg"
+        },
+        {
+          "name": "postman",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/postman/postman-original.svg"
+        }
+      ]
+    },
+    {
+      "id": "dev-jetbrains",
+      "name": "JetBrains IDEs",
+      "description": "The IntelliJ family of editors",
+      "count": 10,
+      "version": 1,
+      "license": "MIT (devicon)",
+      "stickers": [
+        {
+          "name": "intellij",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/intellij/intellij-original.svg"
+        },
+        {
+          "name": "pycharm",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/pycharm/pycharm-original.svg"
+        },
+        {
+          "name": "goland",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/goland/goland-original.svg"
+        },
+        {
+          "name": "webstorm",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/webstorm/webstorm-original.svg"
+        },
+        {
+          "name": "clion",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/clion/clion-original.svg"
+        },
+        {
+          "name": "rider",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/rider/rider-original.svg"
+        },
+        {
+          "name": "datagrip",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/datagrip/datagrip-original.svg"
+        },
+        {
+          "name": "phpstorm",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/phpstorm/phpstorm-original.svg"
+        },
+        {
+          "name": "rubymine",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/rubymine/rubymine-original.svg"
+        },
+        {
+          "name": "dataspell",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/dataspell/dataspell-original.svg"
+        }
+      ]
+    },
+    {
+      "id": "dev-ai",
+      "name": "AI & Data Science",
+      "description": "ML frameworks and data tools",
+      "count": 10,
+      "version": 1,
+      "license": "MIT (devicon)",
+      "stickers": [
+        {
+          "name": "tensorflow",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/tensorflow/tensorflow-original.svg"
+        },
+        {
+          "name": "pytorch",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/pytorch/pytorch-original.svg"
+        },
+        {
+          "name": "pandas",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/pandas/pandas-original.svg"
+        },
+        {
+          "name": "numpy",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/numpy/numpy-original.svg"
+        },
+        {
+          "name": "jupyter",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/jupyter/jupyter-original.svg"
+        },
+        {
+          "name": "opencv",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/opencv/opencv-original.svg"
+        },
+        {
+          "name": "anaconda",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/anaconda/anaconda-original.svg"
+        },
+        {
+          "name": "keras",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/keras/keras-original.svg"
+        },
+        {
+          "name": "matplotlib",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/matplotlib/matplotlib-original.svg"
+        },
+        {
+          "name": "plotly",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/plotly/plotly-original.svg"
+        }
+      ]
+    },
+    {
+      "id": "dev-editors",
+      "name": "Editors & Terminals",
+      "description": "Editors, shells and terminal tools",
+      "count": 9,
+      "version": 1,
+      "license": "MIT (devicon)",
+      "stickers": [
+        {
+          "name": "bash",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/bash/bash-original.svg"
+        },
+        {
+          "name": "vim",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vim/vim-original.svg"
+        },
+        {
+          "name": "neovim",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/neovim/neovim-original.svg"
+        },
+        {
+          "name": "emacs",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/emacs/emacs-original.svg"
+        },
+        {
+          "name": "tmux",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/tmux/tmux-original.svg"
+        },
+        {
+          "name": "zsh",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/zsh/zsh-original.svg"
+        },
+        {
+          "name": "atom",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/atom/atom-original.svg"
+        },
+        {
+          "name": "xcode",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/xcode/xcode-original.svg"
+        },
+        {
+          "name": "androidstudio",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/androidstudio/androidstudio-original.svg"
+        }
+      ]
+    },
+    {
+      "id": "emoji-travel",
+      "name": "Travel & Places",
+      "description": "Vehicles, landmarks and landscapes",
+      "count": 24,
+      "version": 1,
+      "license": "Apache 2.0 (Noto Emoji)",
+      "stickers": [
+        {
+          "name": "1f680",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f680.png"
+        },
+        {
+          "name": "1f68c",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f68c.png"
+        },
+        {
+          "name": "1f697",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f697.png"
+        },
+        {
+          "name": "1f695",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f695.png"
+        },
+        {
+          "name": "1f699",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f699.png"
+        },
+        {
+          "name": "1f684",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f684.png"
+        },
+        {
+          "name": "1f685",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f685.png"
+        },
+        {
+          "name": "2708",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2708.png"
+        },
+        {
+          "name": "1f6eb",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f6eb.png"
+        },
+        {
+          "name": "1f5fd",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f5fd.png"
+        },
+        {
+          "name": "1f5fc",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f5fc.png"
+        },
+        {
+          "name": "1f3d4",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3d4.png"
+        },
+        {
+          "name": "1f3d5",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3d5.png"
+        },
+        {
+          "name": "1f3d6",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3d6.png"
+        },
+        {
+          "name": "1f30b",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f30b.png"
+        },
+        {
+          "name": "1f9ed",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f9ed.png"
+        },
+        {
+          "name": "1f6a2",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f6a2.png"
+        },
+        {
+          "name": "26f5",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u26f5.png"
+        },
+        {
+          "name": "1f6f6",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f6f6.png"
+        },
+        {
+          "name": "1f5fa",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f5fa.png"
+        },
+        {
+          "name": "1f30b",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f30b.png"
+        },
+        {
+          "name": "1f6b2",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f6b2.png"
+        },
+        {
+          "name": "1f68d",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f68d.png"
+        },
+        {
+          "name": "1f683",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f683.png"
+        }
+      ]
+    },
+    {
+      "id": "emoji-activities",
+      "name": "Sports & Games",
+      "description": "Balls, trophies and play",
+      "count": 24,
+      "version": 1,
+      "license": "Apache 2.0 (Noto Emoji)",
+      "stickers": [
+        {
+          "name": "26bd",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u26bd.png"
+        },
+        {
+          "name": "1f3c0",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3c0.png"
+        },
+        {
+          "name": "1f3be",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3be.png"
+        },
+        {
+          "name": "1f3c8",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3c8.png"
+        },
+        {
+          "name": "1f3bf",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3bf.png"
+        },
+        {
+          "name": "1f3af",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3af.png"
+        },
+        {
+          "name": "1f3ae",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3ae.png"
+        },
+        {
+          "name": "1f3b2",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3b2.png"
+        },
+        {
+          "name": "1f3c6",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3c6.png"
+        },
+        {
+          "name": "1f3c5",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3c5.png"
+        },
+        {
+          "name": "1f396",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f396.png"
+        },
+        {
+          "name": "26f3",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u26f3.png"
+        },
+        {
+          "name": "1f3b3",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3b3.png"
+        },
+        {
+          "name": "1f3cf",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3cf.png"
+        },
+        {
+          "name": "1f3d0",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3d0.png"
+        },
+        {
+          "name": "1f3d1",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3d1.png"
+        },
+        {
+          "name": "1f3d2",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3d2.png"
+        },
+        {
+          "name": "1f3a8",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3a8.png"
+        },
+        {
+          "name": "1f3ad",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3ad.png"
+        },
+        {
+          "name": "1f3c2",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3c2.png"
+        },
+        {
+          "name": "26f9",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u26f9.png"
+        },
+        {
+          "name": "1f3cb",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3cb.png"
+        },
+        {
+          "name": "1f93e",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f93e.png"
+        },
+        {
+          "name": "1f3cc",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f3cc.png"
+        }
+      ]
+    },
+    {
+      "id": "emoji-signs",
+      "name": "Signs & Symbols",
+      "description": "Ticks, crosses, arrows and cards",
+      "count": 32,
+      "version": 1,
+      "license": "Apache 2.0 (Noto Emoji)",
+      "stickers": [
+        {
+          "name": "2705",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2705.png"
+        },
+        {
+          "name": "274c",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u274c.png"
+        },
+        {
+          "name": "274e",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u274e.png"
+        },
+        {
+          "name": "2753",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2753.png"
+        },
+        {
+          "name": "2754",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2754.png"
+        },
+        {
+          "name": "2757",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2757.png"
+        },
+        {
+          "name": "1f6d1",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f6d1.png"
+        },
+        {
+          "name": "26a0",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u26a0.png"
+        },
+        {
+          "name": "1f6a8",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f6a8.png"
+        },
+        {
+          "name": "1f4a2",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f4a2.png"
+        },
+        {
+          "name": "1f51e",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f51e.png"
+        },
+        {
+          "name": "1f4af",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f4af.png"
+        },
+        {
+          "name": "1f51d",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f51d.png"
+        },
+        {
+          "name": "1f51b",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f51b.png"
+        },
+        {
+          "name": "1f51a",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f51a.png"
+        },
+        {
+          "name": "1f519",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f519.png"
+        },
+        {
+          "name": "1f51c",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f51c.png"
+        },
+        {
+          "name": "1f51f",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f51f.png"
+        },
+        {
+          "name": "1f520",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f520.png"
+        },
+        {
+          "name": "1f521",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f521.png"
+        },
+        {
+          "name": "1f522",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f522.png"
+        },
+        {
+          "name": "1f523",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f523.png"
+        },
+        {
+          "name": "1f524",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f524.png"
+        },
+        {
+          "name": "1f534",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f534.png"
+        },
+        {
+          "name": "1f535",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f535.png"
+        },
+        {
+          "name": "1f536",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f536.png"
+        },
+        {
+          "name": "1f537",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f537.png"
+        },
+        {
+          "name": "2660",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2660.png"
+        },
+        {
+          "name": "2665",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2665.png"
+        },
+        {
+          "name": "2666",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2666.png"
+        },
+        {
+          "name": "2663",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2663.png"
+        },
+        {
+          "name": "1f004",
+          "url": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u1f004.png"
+        }
+      ]
     }
   ]
 }

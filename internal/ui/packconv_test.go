@@ -1,11 +1,27 @@
 package ui
 
 import (
+	"image"
+	"image/png"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"gioui.org/app"
+	"gioui.org/gpu/headless"
+	"gioui.org/io/input"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+	"gioui.org/widget/material"
+
+	"dot/internal/canvas"
 	"dot/internal/document"
+	inp "dot/internal/input"
+	"dot/internal/settings"
 )
 
 func TestImageStickerEndToEnd(t *testing.T) {
@@ -58,5 +74,63 @@ func TestLiveCatalogue(t *testing.T) {
 		if len(p.Stickers) == 0 && p.URL == "" {
 			t.Fatalf("pack %q has neither stickers nor a zip URL", p.ID)
 		}
+	}
+}
+
+func TestPackDialogThumbsDraw(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		img := image.NewNRGBA(image.Rect(0, 0, 64, 64))
+		for i := range img.Pix {
+			img.Pix[i] = 0xff
+		}
+		png.Encode(w, img)
+	}))
+	defer srv.Close()
+
+	th := material.NewTheme()
+	th.Shaper = canvas.Shaper()
+	a := newApp(new(app.Window), th, nil, inp.NewProvider(), Options{})
+	a.cfg = settings.Default()
+
+	u := &a.packUI
+	u.packs = []stickerPack{{ID: "t", Name: "Test pack", Count: 3, Version: 1,
+		Stickers: []packSticker{
+			{Name: "a", URL: srv.URL + "/a"},
+			{Name: "b", URL: srv.URL + "/b"},
+			{Name: "c", URL: srv.URL + "/c"},
+		}}}
+	a.loadPreviews()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		a.drainResults()
+		if pv := u.previews["t"]; len(pv) == 3 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if pv := u.previews["t"]; len(pv) != 3 {
+		t.Fatalf("expected 3 preview thumbnails, got %d", len(pv))
+	}
+
+	// Draw the dialog headless to make sure the thumbnails render.
+	u.on = true
+	win, err := headless.NewWindow(720, 600)
+	if err != nil {
+		t.Skip(err)
+	}
+	defer win.Release()
+	var r input.Router
+	var ops op.Ops
+	now := time.Now()
+	for range 6 { // a few frames so the pop eases in
+		ops.Reset()
+		a.drainResults()
+		now = now.Add(30 * time.Millisecond)
+		gtx := layout.Context{Ops: &ops, Metric: unit.Metric{PxPerDp: 2, PxPerSp: 2}, Now: now,
+			Constraints: layout.Exact(image.Pt(1440, 1200)), Source: r.Source()}
+		a.packDialog(gtx)
+		r.Frame(&ops)
+		time.Sleep(5 * time.Millisecond)
 	}
 }

@@ -24,7 +24,9 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 
+	"gioui.org/f32"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/widget"
@@ -51,6 +53,12 @@ const (
 )
 
 var packHTTP = &http.Client{Timeout: 30 * time.Second}
+
+// previewGate keeps at most a few thumbnail downloads going at once, so
+// opening the dialog doesn't fire off dozens of requests.
+var previewGate = make(chan struct{}, 4)
+
+const previewCount = 6 // sample stickers shown per pack
 
 // packSticker is one picture in a pack, fetched straight from its CDN and
 // turned into a sticker (.xopp) when the pack is installed.
@@ -80,16 +88,18 @@ type packInstall struct {
 }
 
 type packState struct {
-	on        bool
-	fetching  bool
-	fetched   bool
-	problem   string
-	packs     []stickerPack
-	installs  map[string]*packInstall
-	installed map[string]int // pack id -> installed version
-	close     widget.Clickable
-	retry     widget.Clickable
-	scroll    widget.List
+	on          bool
+	fetching    bool
+	fetched     bool
+	problem     string
+	packs       []stickerPack
+	installs    map[string]*packInstall
+	installed   map[string]int // pack id -> installed version
+	previews    map[string][]paint.ImageOp // pack id -> first few stickers, as thumbnails
+	previewBusy map[string]bool
+	close       widget.Clickable
+	retry       widget.Clickable
+	scroll      widget.List
 }
 
 // ---- installed-pack tracking (a small packs.json in the sticker folder) ----
@@ -139,6 +149,7 @@ func (a *App) fetchPacks() {
 				return
 			}
 			u.packs, u.fetched = packs, true
+			a.loadPreviews()
 		}
 	})
 }
@@ -181,6 +192,52 @@ func getPackCatalogue() ([]stickerPack, error) {
 		packs = append(packs, p)
 	}
 	return packs, nil
+}
+
+// loadPreviews fetches the first few stickers of every pack as sample
+// thumbnails, in the background. Each pack loads in its own goroutine, a
+// few at a time; the pictures are decoded once into cached image ops.
+func (a *App) loadPreviews() {
+	u := &a.packUI
+	if u.previews == nil {
+		u.previews = map[string][]paint.ImageOp{}
+	}
+	if u.previewBusy == nil {
+		u.previewBusy = map[string]bool{}
+	}
+	for _, p := range u.packs {
+		if u.previewBusy[p.ID] {
+			continue
+		}
+		u.previewBusy[p.ID] = true
+		p := p
+		go func() {
+			var ops []paint.ImageOp
+			for _, s := range p.Stickers {
+				if len(ops) >= previewCount {
+					break
+				}
+				previewGate <- struct{}{}
+				data, err := fetchImage(s.URL)
+				<-previewGate
+				if err != nil {
+					continue
+				}
+				png, err := stickerPNG(data)
+				if err != nil {
+					continue
+				}
+				img, _, err := image.Decode(bytes.NewReader(png))
+				if err != nil {
+					continue
+				}
+				ops = append(ops, paint.NewImageOp(img))
+				a.redraw()
+			}
+			a.results <- func() { u.previews[p.ID] = ops }
+			a.redraw()
+		}()
+	}
 }
 
 // ---- installing ----
@@ -478,7 +535,7 @@ func (a *App) packBody(gtx C) {
 	paint.FillShape(gtx.Ops, color.NRGBA{0, 0, 0, 0x70}, clip.Rect{Max: gtx.Constraints.Max}.Op())
 	block(gtx, image.Rectangle{Max: gtx.Constraints.Max}, 0)
 	at(gtx, layout.Center, layout.Inset{}, func(gtx C) D {
-		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(32), gtx.Dp(440))
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(32), gtx.Dp(680))
 		gtx.Constraints.Max.Y = gtx.Constraints.Max.Y - gtx.Dp(64)
 		gtx.Constraints.Min = image.Point{}
 		return card(gtx, func(gtx C) D {
@@ -542,82 +599,129 @@ func (a *App) packList(gtx C) D {
 
 func (a *App) packRow(gtx C, p stickerPack) D {
 	u := &a.packUI
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Flexed(1, func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					name := p.Name
-					if name == "" {
-						name = p.ID
-					}
-					if p.Count > 0 {
-						name += fmt.Sprintf("  ·  %d stickers", p.Count)
-					}
-					return a.text(gtx, name, cText, 14)
-				}),
-				layout.Rigid(func(gtx C) D {
-					if p.Description == "" && p.License == "" {
-						return D{}
-					}
-					return layout.Inset{Top: 2}.Layout(gtx, func(gtx C) D {
-						s := p.Description
-						if p.License != "" {
-							if s != "" {
-								s += " · "
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, func(gtx C) D {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx C) D {
+							name := p.Name
+							if name == "" {
+								name = p.ID
 							}
-							s += p.License
-						}
-						return a.text(gtx, s, cMuted, 12)
-					})
+							if p.Count > 0 {
+								name += fmt.Sprintf("  ·  %d stickers", p.Count)
+							}
+							return a.text(gtx, name, cText, 15)
+						}),
+						layout.Rigid(func(gtx C) D {
+							if p.Description == "" && p.License == "" {
+								return D{}
+							}
+							return layout.Inset{Top: 2}.Layout(gtx, func(gtx C) D {
+								s := p.Description
+								if p.License != "" {
+									if s != "" {
+										s += " · "
+									}
+									s += p.License
+								}
+								return a.text(gtx, s, cMuted, 12)
+							})
+						}),
+						layout.Rigid(func(gtx C) D {
+							st, ok := u.installs[p.ID]
+							if !ok || st.problem == "" {
+								return D{}
+							}
+							return layout.Inset{Top: 2}.Layout(gtx, func(gtx C) D { return a.text(gtx, st.problem, cDanger, 12) })
+						}),
+					)
 				}),
 				layout.Rigid(func(gtx C) D {
-					st, ok := u.installs[p.ID]
-					if !ok || st.problem == "" {
-						return D{}
+					if u.installed[p.ID] >= p.Version {
+						return layout.Inset{Left: 10}.Layout(gtx, func(gtx C) D { return a.text(gtx, "Installed ✓", cMuted, 13) })
 					}
-					return layout.Inset{Top: 2}.Layout(gtx, func(gtx C) D { return a.text(gtx, st.problem, cDanger, 12) })
+					st, ok := u.installs[p.ID]
+					if ok && st.busy {
+						return layout.Inset{Left: 10}.Layout(gtx, func(gtx C) D {
+							if st.total <= 0 || st.done == 0 {
+								return a.text(gtx, "Downloading…", cMuted, 13)
+							}
+							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+								layout.Rigid(func(gtx C) D { return a.text(gtx, fmt.Sprintf("%d of %d…", st.done, st.total), cMuted, 13) }),
+								layout.Rigid(func(gtx C) D {
+									w := gtx.Dp(72)
+									return layout.Inset{Top: 4}.Layout(gtx, func(gtx C) D {
+										r := image.Rectangle{Max: image.Pt(w, gtx.Dp(4))}
+										paint.FillShape(gtx.Ops, cBorder, clip.UniformRRect(r, gtx.Dp(2)).Op(gtx.Ops))
+										done := r
+										done.Max.X = max(gtx.Dp(4), w*st.done/st.total)
+										paint.FillShape(gtx.Ops, cAccent, clip.UniformRRect(done, gtx.Dp(2)).Op(gtx.Ops))
+										return D{Size: r.Max}
+									})
+								}),
+							)
+						})
+					}
+					if !ok {
+						st = &packInstall{}
+						if u.installs == nil {
+							u.installs = map[string]*packInstall{}
+						}
+						u.installs[p.ID] = st
+					}
+					label := "Install"
+					if u.installed[p.ID] > 0 && u.installed[p.ID] < p.Version {
+						label = "Update"
+					}
+					return layout.Inset{Left: 10}.Layout(gtx, func(gtx C) D { return a.chip(gtx, &st.btn, label, false) })
 				}),
 			)
 		}),
-		layout.Rigid(func(gtx C) D {
-			if u.installed[p.ID] >= p.Version {
-				return layout.Inset{Left: 10}.Layout(gtx, func(gtx C) D { return a.text(gtx, "Installed ✓", cMuted, 13) })
-			}
-			st, ok := u.installs[p.ID]
-			if ok && st.busy {
-				return layout.Inset{Left: 10}.Layout(gtx, func(gtx C) D {
-					if st.total <= 0 || st.done == 0 {
-						return a.text(gtx, "Downloading…", cMuted, 13)
-					}
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return a.text(gtx, fmt.Sprintf("%d of %d…", st.done, st.total), cMuted, 13) }),
-						layout.Rigid(func(gtx C) D {
-							w := gtx.Dp(72)
-							bar := layout.Inset{Top: 4}.Layout(gtx, func(gtx C) D {
-								r := image.Rectangle{Max: image.Pt(w, gtx.Dp(4))}
-								paint.FillShape(gtx.Ops, cBorder, clip.UniformRRect(r, gtx.Dp(2)).Op(gtx.Ops))
-								done := r
-								done.Max.X = max(gtx.Dp(4), w*st.done/st.total)
-								paint.FillShape(gtx.Ops, cAccent, clip.UniformRRect(done, gtx.Dp(2)).Op(gtx.Ops))
-								return D{Size: r.Max}
-							})
-							return bar
-						}),
-					)
-				})
-			}
-			if !ok {
-				st = &packInstall{}
-				if u.installs == nil {
-					u.installs = map[string]*packInstall{}
-				}
-				u.installs[p.ID] = st
-			}
-			label := "Install"
-			if u.installed[p.ID] > 0 && u.installed[p.ID] < p.Version {
-				label = "Update"
-			}
-			return layout.Inset{Left: 10}.Layout(gtx, func(gtx C) D { return a.chip(gtx, &st.btn, label, false) })
-		}),
+		layout.Rigid(func(gtx C) D { return a.packThumbs(gtx, p) }),
 	)
+}
+
+// packThumbs draws a strip of sample stickers from the pack, on white
+// tiles so dark logos read against the dark dialog. They fade in as the
+// background loader decodes them.
+func (a *App) packThumbs(gtx C, p stickerPack) D {
+	u := &a.packUI
+	pv := u.previews[p.ID]
+	if !u.previewBusy[p.ID] && pv == nil && !u.fetching {
+		return D{} // nothing to show (no previews requested)
+	}
+	size, gap := gtx.Dp(40), gtx.Dp(6)
+	var ch []layout.FlexChild
+	for i := 0; i < previewCount; i++ {
+		if i > 0 {
+			ch = append(ch, layout.Rigid(func(gtx C) D { return D{Size: image.Pt(gap, 0)} }))
+		}
+		i := i
+		ch = append(ch, layout.Rigid(func(gtx C) D { return a.packThumb(gtx, pv, i, size) }))
+	}
+	return layout.Inset{Top: 8}.Layout(gtx, func(gtx C) D { return layout.Flex{}.Layout(gtx, ch...) })
+}
+
+func (a *App) packThumb(gtx C, pv []paint.ImageOp, i, size int) D {
+	r := image.Rectangle{Max: image.Pt(size, size)}
+	// Tile: white rounded square, muted until its picture lands.
+	paint.FillShape(gtx.Ops, cSurface2, clip.UniformRRect(r, gtx.Dp(9)).Op(gtx.Ops))
+	paint.FillShape(gtx.Ops, cBorder, clip.UniformRRect(r, gtx.Dp(9)).Op(gtx.Ops))
+	if i < len(pv) {
+		paint.FillShape(gtx.Ops, color.NRGBA{255, 255, 255, 255}, clip.UniformRRect(r, gtx.Dp(9)).Op(gtx.Ops))
+		img := pv[i]
+		sz := img.Size()
+		if sz.X > 0 && sz.Y > 0 {
+			k := float32(size-gtx.Dp(8)) / float32(max(sz.X, sz.Y))
+			off := f32.Pt((float32(size)-float32(sz.X)*k)/2, (float32(size)-float32(sz.Y)*k)/2)
+			t := op.Affine(f32.AffineId().Offset(off).Scale(f32.Point{}, f32.Pt(k, k))).Push(gtx.Ops)
+			img.Filter = paint.FilterLinear
+			img.Add(gtx.Ops)
+			paint.PaintOp{}.Add(gtx.Ops)
+			t.Pop()
+		}
+	}
+	return D{Size: r.Max}
 }
