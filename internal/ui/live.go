@@ -1181,7 +1181,7 @@ func (a *App) reactionBar() layout.Widget {
 		for i, em := range reactionEmojis {
 			idx, emoji := i, em
 			ws = append(ws, func(gtx C) D {
-				return a.chip(gtx, &s.reactBtns[idx], emoji, false)
+				return a.emojiChip(gtx, &s.reactBtns[idx], emoji)
 			})
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -1193,6 +1193,24 @@ func (a *App) reactionBar() layout.Widget {
 			layout.Rigid(func(gtx C) D { return flow(gtx, ws...) }),
 		)
 	}
+}
+
+func (a *App) emojiChip(gtx C, c *widget.Clickable, emoji string) D {
+	return layout.Inset{Right: 6, Bottom: 6}.Layout(gtx, func(gtx C) D {
+		return c.Layout(gtx, func(gtx C) D {
+			hover, press, _ := a.motion(gtx, c, false)
+			bg := blend(cSurface2, cBorder, hover)
+			m := op.Record(gtx.Ops)
+			dims := layout.Inset{Top: 6, Bottom: 6, Left: 10, Right: 10}.Layout(gtx, func(gtx C) D {
+				return a.drawEmoji(gtx, emoji, gtx.Dp(20), 0xff)
+			})
+			call := m.Stop()
+			defer pressed(gtx, dims.Size, press).Pop()
+			paint.FillShape(gtx.Ops, bg, clip.UniformRRect(image.Rectangle{Max: dims.Size}, dims.Size.Y/2).Op(gtx.Ops))
+			call.Add(gtx.Ops)
+			return dims
+		})
+	})
 }
 
 // liveReactions draws floating, fading emoji reactions over the canvas.
@@ -1223,8 +1241,6 @@ func (a *App) liveReactions(gtx C) {
 		baseY := gtx.Constraints.Max.Y - gtx.Dp(84) - rise
 		col := r.from.ColorOf()
 		col.A = alpha
-		txtCol := cText
-		txtCol.A = alpha
 		bg := cSurface
 		bg.A = uint8(float32(0xec) * float32(alpha) / 255)
 		border := cBorder
@@ -1233,7 +1249,7 @@ func (a *App) liveReactions(gtx C) {
 		m := recordWidget(gtx, func(gtx C) D {
 			return layout.Inset{Top: 5, Bottom: 5, Left: 9, Right: 10}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return a.text(gtx, r.emoji, txtCol, 16) }),
+					layout.Rigid(func(gtx C) D { return a.drawEmoji(gtx, r.emoji, gtx.Dp(20), alpha) }),
 					layout.Rigid(layout.Spacer{Width: 6}.Layout),
 					layout.Rigid(func(gtx C) D { return a.text(gtx, r.from.First(), col, 12) }),
 				)
@@ -1250,4 +1266,136 @@ func (a *App) liveReactions(gtx C) {
 	if len(s.reactions) > 0 {
 		gtx.Execute(op.InvalidateCmd{})
 	}
+}
+
+// drawEmoji renders a full-colour vector emoji at sz×sz px so it works
+// identically on Windows, macOS, Linux and Android without OS emoji fonts.
+func (a *App) drawEmoji(gtx C, emoji string, sz int, alpha uint8) D {
+	u := float32(sz) / 24
+	pt := func(x, y float32) f32.Point { return f32.Pt(x*u, y*u) }
+	ca := func(r, g, b uint8) color.NRGBA { return color.NRGBA{r, g, b, alpha} }
+	circle := func(cx, cy, rad float32, col color.NRGBA) {
+		x0, y0, x1, y1 := int((cx-rad)*u), int((cy-rad)*u), int((cx+rad)*u+0.5), int((cy+rad)*u+0.5)
+		paint.FillShape(gtx.Ops, col, clip.Ellipse(image.Rect(x0, y0, x1, y1)).Op(gtx.Ops))
+	}
+	fillPoly := func(col color.NRGBA, pts ...f32.Point) {
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(pts[0])
+		for _, q := range pts[1:] {
+			p.LineTo(q)
+		}
+		p.Close()
+		paint.FillShape(gtx.Ops, col, clip.Outline{Path: p.End()}.Op())
+	}
+
+	switch emoji {
+	case "👍":
+		// Blue cuff
+		paint.FillShape(gtx.Ops, ca(0x3b, 0x82, 0xf6), clip.UniformRRect(image.Rect(int(2*u), int(11*u), int(7*u), int(21*u)), int(1.5*u)).Op(gtx.Ops))
+		// Yellow hand & thumb
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(pt(7.5, 11))
+		p.LineTo(pt(11, 3.5))
+		p.QuadTo(pt(12.2, 1.5), pt(13.8, 2.5))
+		p.QuadTo(pt(14.8, 3.2), pt(14.2, 6))
+		p.LineTo(pt(13.5, 9.2))
+		p.LineTo(pt(19.5, 9.2))
+		p.QuadTo(pt(21.5, 9.2), pt(21.5, 11.2))
+		p.LineTo(pt(20.5, 18.8))
+		p.QuadTo(pt(20.1, 21), pt(17.8, 21))
+		p.LineTo(pt(7.5, 21))
+		p.Close()
+		paint.FillShape(gtx.Ops, ca(0xfb, 0xbf, 0x24), clip.Outline{Path: p.End()}.Op())
+	case "❤️":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(pt(12, 21))
+		p.CubeTo(pt(4.5, 15.8), pt(1.5, 11.5), pt(1.5, 7.8))
+		p.CubeTo(pt(1.5, 4.4), pt(4.2, 2), pt(7.2, 2))
+		p.CubeTo(pt(9.3, 2), pt(11.1, 3.2), pt(12, 5))
+		p.CubeTo(pt(12.9, 3.2), pt(14.7, 2), pt(16.8, 2))
+		p.CubeTo(pt(19.8, 2), pt(22.5, 4.4), pt(22.5, 7.8))
+		p.CubeTo(pt(22.5, 11.5), pt(19.5, 15.8), pt(12, 21))
+		p.Close()
+		paint.FillShape(gtx.Ops, ca(0xef, 0x44, 0x44), clip.Outline{Path: p.End()}.Op())
+		circle(7.2, 6.4, 1.8, ca(0xfc, 0xa5, 0xa5))
+	case "🎉":
+		// Party cone
+		fillPoly(ca(0xf5, 0x9e, 0x0b), pt(3, 21), pt(9, 8.5), pt(15.5, 15))
+		fillPoly(ca(0xfd, 0xe6, 0x8a), pt(6.2, 14.3), pt(9, 8.5), pt(11.8, 11.3))
+		// Confetti streamers & dots
+		circle(14.5, 5.5, 1.8, ca(0xef, 0x44, 0x44))
+		circle(19.5, 8.5, 1.7, ca(0x3b, 0x82, 0xf6))
+		circle(19.5, 14.5, 1.6, ca(0x10, 0xb9, 0x81))
+		circle(11.5, 3.5, 1.5, ca(0xa8, 0x55, 0xf7))
+		circle(17.5, 3.5, 1.3, ca(0xec, 0x48, 0x99))
+	case "😂":
+		circle(12, 12, 10.5, ca(0xfa, 0xcc, 0x15))
+		// Happy squinted eyes
+		var eyes clip.Path
+		eyes.Begin(gtx.Ops)
+		eyes.MoveTo(pt(6.2, 9.5))
+		eyes.QuadTo(pt(8, 7.2), pt(9.8, 9.5))
+		eyes.MoveTo(pt(14.2, 9.5))
+		eyes.QuadTo(pt(16, 7.2), pt(17.8, 9.5))
+		paint.FillShape(gtx.Ops, ca(0x78, 0x35, 0x0f), clip.Stroke{Path: eyes.End(), Width: 1.7 * u}.Op())
+		// Laughing mouth + teeth
+		var mouth clip.Path
+		mouth.Begin(gtx.Ops)
+		mouth.MoveTo(pt(6.5, 13.2))
+		mouth.LineTo(pt(17.5, 13.2))
+		mouth.QuadTo(pt(17.5, 19.2), pt(12, 19.2))
+		mouth.QuadTo(pt(6.5, 19.2), pt(6.5, 13.2))
+		mouth.Close()
+		paint.FillShape(gtx.Ops, ca(0x78, 0x35, 0x0f), clip.Outline{Path: mouth.End()}.Op())
+		fillPoly(ca(0xff, 0xff, 0xff), pt(7.5, 13.4), pt(16.5, 13.4), pt(16.1, 15.2), pt(7.9, 15.2))
+		// Tears
+		circle(4.5, 12.8, 2.0, ca(0x38, 0xbd, 0xf8))
+		circle(19.5, 12.8, 2.0, ca(0x38, 0xbd, 0xf8))
+	case "👏":
+		// Back hand (darker amber)
+		fillPoly(ca(0xf5, 0x9e, 0x0b), pt(8.5, 20), pt(6.5, 11.5), pt(9.5, 4.5), pt(13, 5.5), pt(14.5, 12), pt(13.5, 20))
+		// Front hand (brighter yellow)
+		fillPoly(ca(0xfb, 0xbf, 0x24), pt(11.5, 21), pt(10, 12.5), pt(14, 5.5), pt(17.5, 6.8), pt(18.5, 13.5), pt(16.5, 21))
+		// Clap rays
+		var rays clip.Path
+		rays.Begin(gtx.Ops)
+		rays.MoveTo(pt(6, 5))
+		rays.LineTo(pt(3.5, 2.5))
+		rays.MoveTo(pt(12, 3.2))
+		rays.LineTo(pt(12, 1))
+		rays.MoveTo(pt(18, 5))
+		rays.LineTo(pt(20.5, 2.5))
+		paint.FillShape(gtx.Ops, ca(0xfb, 0xbf, 0x24), clip.Stroke{Path: rays.End(), Width: 1.5 * u}.Op())
+	case "🔥":
+		// Outer orange-red flame
+		var out clip.Path
+		out.Begin(gtx.Ops)
+		out.MoveTo(pt(12, 2))
+		out.CubeTo(pt(16.5, 6.5), pt(20, 10.5), pt(20, 15))
+		out.CubeTo(pt(20, 19.2), pt(16.5, 22), pt(12, 22))
+		out.CubeTo(pt(7.5, 22), pt(4, 19.2), pt(4, 15))
+		out.CubeTo(pt(4, 11.5), pt(6.2, 8.8), pt(8.2, 7.2))
+		out.CubeTo(pt(7.8, 9.6), pt(9.2, 10.8), pt(10.2, 10))
+		out.CubeTo(pt(9.8, 7), pt(10.8, 4.2), pt(12, 2))
+		out.Close()
+		paint.FillShape(gtx.Ops, ca(0xf9, 0x73, 0x16), clip.Outline{Path: out.End()}.Op())
+		// Inner bright yellow flame
+		var inn clip.Path
+		inn.Begin(gtx.Ops)
+		inn.MoveTo(pt(12.2, 10.2))
+		inn.CubeTo(pt(14.8, 12.6), pt(16, 14.6), pt(16, 16.8))
+		inn.CubeTo(pt(16, 19.2), pt(14.2, 20.8), pt(12, 20.8))
+		inn.CubeTo(pt(9.8, 20.8), pt(8, 19.2), pt(8, 16.8))
+		inn.CubeTo(pt(8, 14.4), pt(9.8, 12.2), pt(12.2, 10.2))
+		inn.Close()
+		paint.FillShape(gtx.Ops, ca(0xfd, 0xe0, 0x47), clip.Outline{Path: inn.End()}.Op())
+	default:
+		col := cText
+		col.A = alpha
+		return a.text(gtx, emoji, col, 16)
+	}
+	return D{Size: image.Pt(sz, sz)}
 }
