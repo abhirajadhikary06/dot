@@ -34,7 +34,7 @@ export default function Hero() {
           }}
         >
           <span style={{ background: "var(--grad)", color: "#fff", fontWeight: 700, fontSize: 12, padding: "3px 10px", borderRadius: 999, whiteSpace: "nowrap" }}>New in {VERSION}</span>
-          Live Room chat, faster updates &amp; 3D graphs
+          Sticker packs, image stickers &amp; a download button on every sticker
           <span aria-hidden>→</span>
         </motion.a>
 
