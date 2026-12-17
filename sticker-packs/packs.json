@@ -2505,6 +2505,370 @@
           "url": "https://cdn.jsdelivr.net/gh/icons8/flat-color-icons@master/svg/trademark.svg"
         }
       ]
+    },
+    {
+      "id": "dev-web",
+      "name": "Web & Frameworks",
+      "description": "CSS, bundlers, testing and web frameworks",
+      "count": 20,
+      "version": 1,
+      "license": "MIT (devicon)",
+      "stickers": [
+        {
+          "name": "bootstrap",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/bootstrap/bootstrap-original.svg"
+        },
+        {
+          "name": "tailwindcss",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/tailwindcss/tailwindcss-original.svg"
+        },
+        {
+          "name": "sass",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/sass/sass-original.svg"
+        },
+        {
+          "name": "webpack",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/webpack/webpack-original.svg"
+        },
+        {
+          "name": "babel",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/babel/babel-original.svg"
+        },
+        {
+          "name": "npm",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/npm/npm-original.svg"
+        },
+        {
+          "name": "yarn",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/yarn/yarn-original.svg"
+        },
+        {
+          "name": "jest",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/jest/jest-plain.svg"
+        },
+        {
+          "name": "storybook",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/storybook/storybook-original.svg"
+        },
+        {
+          "name": "graphql",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/graphql/graphql-plain.svg"
+        },
+        {
+          "name": "jquery",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/jquery/jquery-original.svg"
+        },
+        {
+          "name": "d3js",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/d3js/d3js-original.svg"
+        },
+        {
+          "name": "threejs",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/threejs/threejs-original.svg"
+        },
+        {
+          "name": "express",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/express/express-original.svg"
+        },
+        {
+          "name": "nextjs",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/nextjs/nextjs-original.svg"
+        },
+        {
+          "name": "nuxtjs",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/nuxtjs/nuxtjs-original.svg"
+        },
+        {
+          "name": "vite",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vite/vite-original.svg"
+        },
+        {
+          "name": "handlebars",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/handlebars/handlebars-original.svg"
+        },
+        {
+          "name": "sequelize",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/sequelize/sequelize-original.svg"
+        },
+        {
+          "name": "socketio",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/socketio/socketio-original.svg"
+        }
+      ]
+    },
+    {
+      "id": "dev-languages-2",
+      "name": "More Languages",
+      "description": "Even more programming languages",
+      "count": 19,
+      "version": 1,
+      "license": "MIT (devicon)",
+      "stickers": [
+        {
+          "name": "css3",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/css3/css3-original.svg"
+        },
+        {
+          "name": "html5",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/html5/html5-original.svg"
+        },
+        {
+          "name": "markdown",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/markdown/markdown-original.svg"
+        },
+        {
+          "name": "latex",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/latex/latex-original.svg"
+        },
+        {
+          "name": "julia",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/julia/julia-original.svg"
+        },
+        {
+          "name": "fsharp",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/fsharp/fsharp-original.svg"
+        },
+        {
+          "name": "clojure",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/clojure/clojure-original.svg"
+        },
+        {
+          "name": "groovy",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/groovy/groovy-original.svg"
+        },
+        {
+          "name": "objectivec",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/objectivec/objectivec-plain.svg"
+        },
+        {
+          "name": "ocaml",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/ocaml/ocaml-original.svg"
+        },
+        {
+          "name": "erlang",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/erlang/erlang-original.svg"
+        },
+        {
+          "name": "fortran",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/fortran/fortran-original.svg"
+        },
+        {
+          "name": "cobol",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/cobol/cobol-original.svg"
+        },
+        {
+          "name": "solidity",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/solidity/solidity-original.svg"
+        },
+        {
+          "name": "zig",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/zig/zig-original.svg"
+        },
+        {
+          "name": "nim",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/nim/nim-original.svg"
+        },
+        {
+          "name": "racket",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/racket/racket-original.svg"
+        },
+        {
+          "name": "apl",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/apl/apl-original.svg"
+        },
+        {
+          "name": "ballerina",
+          "url": "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/ballerina/ballerina-original.svg"
+        }
+      ]
+    },
+    {
+      "id": "dev-brands",
+      "name": "Dev Platforms & Brands",
+      "description": "Cloud, databases and dev tool brands",
+      "count": 22,
+      "version": 1,
+      "license": "CC0 (Simple Icons)",
+      "stickers": [
+        {
+          "name": "deno",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/deno.svg"
+        },
+        {
+          "name": "bun",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/bun.svg"
+        },
+        {
+          "name": "pnpm",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/pnpm.svg"
+        },
+        {
+          "name": "vite",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/vite.svg"
+        },
+        {
+          "name": "vitest",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/vitest.svg"
+        },
+        {
+          "name": "playwright",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/playwright.svg"
+        },
+        {
+          "name": "selenium",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/selenium.svg"
+        },
+        {
+          "name": "swagger",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/swagger.svg"
+        },
+        {
+          "name": "insomnia",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/insomnia.svg"
+        },
+        {
+          "name": "prisma",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/prisma.svg"
+        },
+        {
+          "name": "auth0",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/auth0.svg"
+        },
+        {
+          "name": "vercel",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/vercel.svg"
+        },
+        {
+          "name": "netlify",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/netlify.svg"
+        },
+        {
+          "name": "cloudflare",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/cloudflare.svg"
+        },
+        {
+          "name": "digitalocean",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/digitalocean.svg"
+        },
+        {
+          "name": "heroku",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/heroku.svg"
+        },
+        {
+          "name": "sentry",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/sentry.svg"
+        },
+        {
+          "name": "datadog",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/datadog.svg"
+        },
+        {
+          "name": "newrelic",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/newrelic.svg"
+        },
+        {
+          "name": "splunk",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/splunk.svg"
+        },
+        {
+          "name": "elastic",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/elastic.svg"
+        },
+        {
+          "name": "hashicorp",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/hashicorp.svg"
+        }
+      ]
+    },
+    {
+      "id": "dev-cicd",
+      "name": "CI/CD & Infrastructure",
+      "description": "Pipelines, provisioning and service mesh",
+      "count": 20,
+      "version": 1,
+      "license": "CC0 (Simple Icons)",
+      "stickers": [
+        {
+          "name": "githubactions",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/githubactions.svg"
+        },
+        {
+          "name": "circleci",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/circleci.svg"
+        },
+        {
+          "name": "travisci",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/travisci.svg"
+        },
+        {
+          "name": "teamcity",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/teamcity.svg"
+        },
+        {
+          "name": "argo",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/argo.svg"
+        },
+        {
+          "name": "tekton",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/tekton.svg"
+        },
+        {
+          "name": "helm",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/helm.svg"
+        },
+        {
+          "name": "ansible",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/ansible.svg"
+        },
+        {
+          "name": "chef",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/chef.svg"
+        },
+        {
+          "name": "puppet",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/puppet.svg"
+        },
+        {
+          "name": "packer",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/packer.svg"
+        },
+        {
+          "name": "vault",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/vault.svg"
+        },
+        {
+          "name": "consul",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/consul.svg"
+        },
+        {
+          "name": "nomad",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/nomad.svg"
+        },
+        {
+          "name": "portainer",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/portainer.svg"
+        },
+        {
+          "name": "proxmox",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/proxmox.svg"
+        },
+        {
+          "name": "kong",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/kong.svg"
+        },
+        {
+          "name": "istio",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/istio.svg"
+        },
+        {
+          "name": "opentelemetry",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/opentelemetry.svg"
+        },
+        {
+          "name": "grafana",
+          "url": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/grafana.svg"
+        }
+      ]
     }
   ]
 }
