@@ -2,8 +2,10 @@ package canvas
 
 import (
 	"testing"
+	"time"
 
 	"gioui.org/f32"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 
 	"dot/internal/document"
@@ -182,5 +184,40 @@ func TestDeleteShapeRemovesConnectedArrows(t *testing.T) {
 	boxes, arrows = strokes(page)
 	if len(boxes) != 2 || len(arrows) != 1 {
 		t.Fatalf("after undo: %d boxes, %d arrows; want 2, 1", len(boxes), len(arrows))
+	}
+}
+
+func TestShiftClickMultiSelect(t *testing.T) {
+	c, frame := addPageCanvas(t)
+	page := c.Doc.Pages[0]
+	layer := page.TopLayer()
+	b1 := boxAt(f32.Pt(100, 100), f32.Pt(160, 150))
+	b2 := boxAt(f32.Pt(240, 100), f32.Pt(300, 150))
+	layer.Items = []document.Item{b1, b2}
+	c.Tool = Select
+	frame()
+
+	click := func(pt f32.Point, mods key.Modifiers, tick int) {
+		sp := c.toScreen(page, pt)
+		ts := time.Second + time.Duration(tick)*500*time.Millisecond // avoid double-tap
+		frame(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Modifiers: mods, Position: sp, Time: ts})
+		frame(pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: sp, Time: ts + 10*time.Millisecond})
+	}
+
+	click(f32.Pt(130, 125), 0, 0)
+	if c.sel == nil || len(c.sel.items) != 1 || c.sel.items[0].item != b1 {
+		t.Fatalf("click b1: got %v", c.sel)
+	}
+	click(f32.Pt(270, 125), key.ModShift, 1)
+	if c.sel == nil || len(c.sel.items) != 2 {
+		t.Fatalf("shift+click b2: got %v", c.sel)
+	}
+	click(f32.Pt(130, 125), key.ModShift, 2)
+	if c.sel == nil || len(c.sel.items) != 1 || c.sel.items[0].item != b2 {
+		t.Fatalf("shift+click b1 toggle off: got %v", c.sel)
+	}
+	click(f32.Pt(270, 125), key.ModShift, 3)
+	if c.sel != nil {
+		t.Fatalf("shift+click b2 toggle off: expected nil sel, got %v", c.sel)
 	}
 }

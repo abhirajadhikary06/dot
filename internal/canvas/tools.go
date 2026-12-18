@@ -113,7 +113,7 @@ func (c *Canvas) press(gtx layout.Context, e pointer.Event) {
 			c.gesture, c.gPage = gStretch, c.sel.page
 			return
 		}
-		if c.Tool == Select && image.Pt(int(e.Position.X), int(e.Position.Y)).In(c.selScreenRect()) {
+		if c.Tool == Select && !e.Modifiers.Contain(key.ModShift) && image.Pt(int(e.Position.X), int(e.Position.Y)).In(c.selScreenRect()) {
 			c.lift()
 			c.gesture, c.gPage, c.gStart = gMove, c.sel.page, c.local(c.sel.page, e.Position)
 			return
@@ -187,7 +187,11 @@ func (c *Canvas) press(gtx layout.Context, e pointer.Event) {
 			c.gesture = gTextBox // a new box: a click, or a drag to set its width
 		}
 	case Select:
-		c.ClearSelection()
+		shift := e.Modifiers.Contain(key.ModShift)
+		if !shift {
+			c.ClearSelection()
+		}
+		c.shiftSel = shift
 		c.gesture, c.lasso = gLasso, append(c.lasso[:0], pt)
 	}
 }
@@ -356,7 +360,7 @@ func (c *Canvas) release(gtx layout.Context, e pointer.Event) {
 	case gLaser:
 		c.lasers[len(c.lasers)-1].end = c.now
 	case gLasso:
-		c.selectLasso(c.gPage, c.lasso)
+		c.selectLasso(c.gPage, c.lasso, c.shiftSel)
 		if c.sel != nil {
 			stats.Count("lasso")
 		}
@@ -370,6 +374,7 @@ func (c *Canvas) release(gtx layout.Context, e pointer.Event) {
 		c.finishTableDrag()
 	}
 	c.gesture, c.live, c.gPage, c.hot, c.guides, c.follow = gNone, nil, nil, [2]*document.Stroke{}, nil, nil
+	c.shiftSel = false
 }
 
 // cancelGesture discards an in-progress gesture (e.g. on pointer.Cancel)
@@ -408,7 +413,7 @@ func (c *Canvas) cancelGesture() {
 		}
 	}
 	c.gesture, c.live, c.gPage, c.hot, c.guides = gNone, nil, nil, [2]*document.Stroke{}, nil
-	c.snapped, c.liveStale = false, false
+	c.snapped, c.liveStale, c.shiftSel = false, false, false
 }
 
 // refreshLive updates the stroke being written from the pen engine, once
@@ -818,7 +823,7 @@ func (c *Canvas) rotHandleAt(p f32.Point) bool {
 
 func angleOf(d f32.Point) float32 { return float32(math.Atan2(float64(d.Y), float64(d.X))) }
 
-func (c *Canvas) selectLasso(page *document.Page, poly []f32.Point) {
+func (c *Canvas) selectLasso(page *document.Page, poly []f32.Point, shift bool) {
 	var items []selItem
 	tap := len(poly) < 3 || polyLen(poly) < 6/c.scale
 	for _, l := range page.Layers {
@@ -860,7 +865,48 @@ func (c *Canvas) selectLasso(page *document.Page, poly []f32.Point) {
 			}
 		}
 	}
-	c.sel = newSelection(page, expandGroups(page, items))
+	items = expandGroups(page, items)
+	if shift && c.sel != nil && c.sel.page == page {
+		c.bake()
+		if tap && len(items) == 0 {
+			return
+		}
+		have := make(map[document.Item]bool, len(c.sel.items))
+		for _, si := range c.sel.items {
+			have[si.item] = true
+		}
+		allIn := len(items) > 0
+		for _, si := range items {
+			if !have[si.item] {
+				allIn = false
+				break
+			}
+		}
+		if tap && allIn {
+			drop := make(map[document.Item]bool, len(items))
+			for _, si := range items {
+				drop[si.item] = true
+			}
+			var kept []selItem
+			for _, si := range c.sel.items {
+				if !drop[si.item] {
+					kept = append(kept, si)
+				}
+			}
+			c.sel = newSelection(page, kept)
+			return
+		}
+		merged := slices.Clone(c.sel.items)
+		for _, si := range items {
+			if !have[si.item] {
+				have[si.item] = true
+				merged = append(merged, si)
+			}
+		}
+		c.sel = newSelection(page, merged)
+		return
+	}
+	c.sel = newSelection(page, items)
 	if tap && c.sel == nil { // tapped something locked? offer to unlock it
 		c.hintLocked(page, poly[0])
 	}
