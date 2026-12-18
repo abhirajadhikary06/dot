@@ -377,6 +377,7 @@ func (a *App) canvasArea(gtx C) D {
 	// between: its row of instruments hangs under it.
 	a.instBar.at = a.instAt(gtx, dock)
 	a.instRow(gtx)
+	a.selectionBar(gtx)
 	quick := a.quickFor()
 	a.pop(gtx, "quickbar", func() bool { return a.showStyle && quick }, popSlide(gtx, 0, -10), func(gtx C) {
 		at(gtx, layout.N, layout.Inset{Top: top}, a.quickBar)
@@ -391,7 +392,6 @@ func (a *App) canvasArea(gtx C) D {
 	a.pop(gtx, &a.findUI, popOpen(&a.findUI.on), popSlide(gtx, 0, -14), func(gtx C) {
 		at(gtx, layout.NE, layout.Inset{Top: top, Right: edge}, a.findBar)
 	})
-	a.selectionBar(gtx)
 	a.zoomBar(gtx)
 	if fv > 0 {
 		done := focusSlide(gtx, fv, 1)
@@ -931,7 +931,17 @@ func (a *App) selectionBar(gtx C) {
 		}
 		ch = append(ch, layout.Rigid(vsep),
 			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selFront, gFront, false, tip("Bring to front", actFront)) }),
-			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selBack, gBack, false, tip("Send to back", actBack)) }),
+			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selBack, gBack, false, tip("Send to back", actBack)) }))
+		if grouped := a.cv.SelectionGrouped(); grouped || a.cv.SelectionCount() >= 2 {
+			ch = append(ch, layout.Rigid(func(gtx C) D {
+				label := tip("Group", actGroup)
+				if grouped {
+					label = tip("Ungroup", actUngroup)
+				}
+				return a.iconBtn(gtx, &a.selGroup, gGroup, grouped, label)
+			}))
+		}
+		ch = append(ch,
 			layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.selLock, gLock, false, tip("Lock in place", actLock)) }),
 			layout.Rigid(func(gtx C) D {
 				return a.iconBtn(gtx, &a.selLink, gLink, a.cv.SelectionLink() != "", tip("Link", actLink))
