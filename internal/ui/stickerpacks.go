@@ -281,7 +281,7 @@ func (a *App) installPack(p stickerPack) {
 		var problems []string
 		n := 0
 		for i, s := range p.Stickers {
-			if err := fetchImageSticker(dir, s.Name, s.URL); err != nil {
+			if err := fetchImageSticker(dir, p.Name, s.Name, s.URL); err != nil {
 				problems = append(problems, err.Error())
 			} else {
 				n++
@@ -319,7 +319,7 @@ func (a *App) installPack(p stickerPack) {
 
 // fetchImageSticker downloads one picture (PNG, JPEG, GIF or SVG), turns it
 // into a sticker notebook file in the sticker folder.
-func fetchImageSticker(dir, name, url string) error {
+func fetchImageSticker(dir, pack, name, url string) error {
 	data, err := fetchImage(url)
 	if err != nil && strings.HasSuffix(url, "-original.svg") {
 		// Devicon keeps some icons only as the -plain variant.
@@ -332,7 +332,7 @@ func fetchImageSticker(dir, name, url string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %v", name, err)
 	}
-	if err := writeImageSticker(dir, png); err != nil {
+	if err := writeImageSticker(dir, pack, name, png); err != nil {
 		return fmt.Errorf("%s: %v", name, err)
 	}
 	return nil
@@ -398,13 +398,19 @@ func stickerPNG(data []byte) ([]byte, error) {
 // writeImageSticker wraps a PNG in a one-page notebook file (a Xournal++
 // <image> element, the same thing pasting a picture makes) in the sticker
 // folder. The picture is drawn 72 pt tall, whatever its pixel size.
-func writeImageSticker(dir string, png []byte) error {
+func writeImageSticker(dir, pack, name string, png []byte) error {
 	const side, pad = 88.0, 8.0
 	el := &document.RawElement{Name: "image", Inner: base64.StdEncoding.EncodeToString(png)}
 	el.SetAttr("left", document.FormatNum(pad))
 	el.SetAttr("top", document.FormatNum(pad))
 	el.SetAttr("right", document.FormatNum(side-pad))
 	el.SetAttr("bottom", document.FormatNum(side-pad))
+	if name != "" {
+		el.SetAttr("inkName", name)
+	}
+	if pack != "" {
+		el.SetAttr("inkPack", pack)
+	}
 	page := document.NewPage(side, side, document.StylePlain, document.White)
 	page.TopLayer().Items = []document.Item{el}
 	f, err := os.CreateTemp(dir, "pack-*.xopp")
