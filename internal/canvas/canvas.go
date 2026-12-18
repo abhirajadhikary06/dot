@@ -252,6 +252,7 @@ type Canvas struct {
 
 	lastTap   time.Duration
 	lastTapAt f32.Point
+	shiftSel  bool
 
 	// text
 	editor   widget.Editor
