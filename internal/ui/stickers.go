@@ -29,26 +29,41 @@ import (
 // settings folder, so it keeps everything (ink, shapes, text, pictures).
 
 type sticker struct {
-	path   string
-	items  []document.Item
-	bounds document.Rect
-	use    widget.Clickable
-	del    widget.Clickable
-	dl     widget.Clickable
+	path    string
+	name    string
+	section string
+	search  string
+	items   []document.Item
+	bounds  document.Rect
+	use     widget.Clickable
+	del     widget.Clickable
+	dl      widget.Clickable
 }
 
 type stickerState struct {
-	on       bool
-	loaded   bool
-	list     []*sticker
-	scroll   widget.List
-	close    widget.Clickable
-	getPacks widget.Clickable // download packs from the internet (desktop only)
+	on          bool
+	loaded      bool
+	list        []*sticker
+	uml         []*sticker
+	sys         []*sticker
+	scroll      widget.List
+	close       widget.Clickable
+	getPacks    widget.Clickable // download packs from the internet (desktop only)
+	search      widget.Editor
+	searchClear widget.Clickable
+	tab         int // 0=All, 1=Stickers, 2=UML, 3=System Design
+	tabs        [4]widget.Clickable
 }
 
 func (a *App) loadStickers() {
 	s := &a.stickerUI
 	s.loaded, s.list = true, nil
+	if len(s.uml) == 0 {
+		s.uml = umlComponents()
+	}
+	if len(s.sys) == 0 {
+		s.sys = sysDesignComponents()
+	}
 	dir, err := settings.StickerDir()
 	if err != nil {
 		return
@@ -66,10 +81,36 @@ func (a *App) loadStickers() {
 			continue
 		}
 		var items []document.Item
+		var meta []string
+		var name string
 		for _, l := range p.Layers {
-			items = append(items, l.Items...)
+			for _, it := range l.Items {
+				items = append(items, it)
+				if el, ok := it.(*document.RawElement); ok {
+					if n := el.Attr("inkName"); n != "" {
+						if name == "" {
+							name = n
+						}
+						meta = append(meta, n)
+					}
+					if pk := el.Attr("inkPack"); pk != "" {
+						meta = append(meta, pk)
+					}
+					if el.Name == "text" && strings.TrimSpace(el.Inner) != "" {
+						meta = append(meta, strings.TrimSpace(el.Inner))
+					}
+				}
+			}
 		}
-		s.list = append(s.list, &sticker{path: f, items: items, bounds: b})
+		meta = append(meta, strings.TrimSuffix(filepath.Base(f), ".xopp"))
+		s.list = append(s.list, &sticker{
+			path:    f,
+			name:    name,
+			section: "Stickers",
+			search:  strings.Join(meta, " "),
+			items:   items,
+			bounds:  b,
+		})
 	}
 }
 
@@ -113,7 +154,9 @@ func (a *App) downloadSticker(st *sticker) {
 		return
 	}
 	name := "sticker"
-	if n, err := strconv.ParseInt(strings.TrimSuffix(filepath.Base(st.path), ".xopp"), 10, 64); err == nil {
+	if st.name != "" {
+		name = strings.ToLower(strings.ReplaceAll(st.name, " ", "-"))
+	} else if n, err := strconv.ParseInt(strings.TrimSuffix(filepath.Base(st.path), ".xopp"), 10, 64); err == nil {
 		name = "sticker " + time.Unix(0, n).Format("2006-01-02 15.04")
 	}
 	a.exportBytes(name+".png", data, "Sticker downloaded as PNG")
@@ -127,18 +170,56 @@ func (a *App) stickerClicks(gtx C) {
 	if !touchUI && s.getPacks.Clicked(gtx) {
 		a.openPackDialog()
 	}
-	for _, st := range s.list {
-		if st.use.Clicked(gtx) {
-			a.cv.InsertItems(st.items)
-		}
-		if st.del.Clicked(gtx) {
-			os.Remove(st.path)
-			s.loaded = false
-		}
-		if st.dl.Clicked(gtx) {
-			a.downloadSticker(st)
+	if s.searchClear.Clicked(gtx) {
+		s.search.SetText("")
+	}
+	for i := range s.tabs {
+		if s.tabs[i].Clicked(gtx) {
+			s.tab = i
 		}
 	}
+	for _, group := range [3][]*sticker{s.list, s.uml, s.sys} {
+		for _, st := range group {
+			if st.use.Clicked(gtx) {
+				a.cv.InsertItems(st.items)
+			}
+			if st.path != "" && st.del.Clicked(gtx) {
+				os.Remove(st.path)
+				s.loaded = false
+			}
+			if st.dl.Clicked(gtx) {
+				a.downloadSticker(st)
+			}
+		}
+	}
+}
+
+func filterStickers(list []*sticker, q string) []*sticker {
+	tokens := strings.Fields(strings.ToLower(q))
+	if len(tokens) == 0 {
+		return list
+	}
+	var out []*sticker
+	for _, st := range list {
+		hay := strings.ToLower(st.search)
+		ok := true
+		for _, tok := range tokens {
+			if !strings.Contains(hay, tok) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			out = append(out, st)
+		}
+	}
+	return out
+}
+
+type stickerRow struct {
+	kind  int // 0=head, 1=search, 2=tabs, 3=hint, 4=section, 5=grid, 6=empty
+	title string
+	items []*sticker
 }
 
 func (a *App) stickerPanel(gtx C) D {
@@ -147,11 +228,12 @@ func (a *App) stickerPanel(gtx C) D {
 		a.loadStickers()
 	}
 	s.scroll.Axis = layout.Vertical
-	gtx = floating(gtx, 300)
+	s.search.SingleLine = true
+	gtx = floating(gtx, 320)
 	head := func(gtx C) D {
 		ch := []layout.FlexChild{
 			layout.Flexed(1, func(gtx C) D {
-				l := material.H6(a.th, "Stickers")
+				l := material.H6(a.th, "Stickers & Components")
 				l.Color = cText
 				return l.Layout(gtx)
 			}),
@@ -162,23 +244,91 @@ func (a *App) stickerPanel(gtx C) D {
 		ch = append(ch, layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &s.close, gClose, false, "Close") }))
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, ch...)
 	}
-	hint := "Click one to drop it in the middle of the page. To add your own, select anything and press ☆ on the selection bar. Hover a sticker to download it as a picture or delete it."
+	hint := "Click any item to drop it onto the page. Select objects and press ☆ to save a custom sticker."
 	const cols = 3
-	rows := (len(s.list) + cols - 1) / cols
+	q := strings.TrimSpace(s.search.Text())
+
+	rows := []stickerRow{{kind: 0}, {kind: 1}, {kind: 2}}
+	if q == "" {
+		rows = append(rows, stickerRow{kind: 3})
+	}
+
+	addSection := func(title string, list []*sticker) {
+		matched := filterStickers(list, q)
+		if len(matched) == 0 {
+			return
+		}
+		rows = append(rows, stickerRow{kind: 4, title: title})
+		for i := 0; i < len(matched); i += cols {
+			end := min(i+cols, len(matched))
+			rows = append(rows, stickerRow{kind: 5, items: matched[i:end]})
+		}
+	}
+
+	before := len(rows)
+	if s.tab == 0 || s.tab == 1 {
+		addSection("MY STICKERS", s.list)
+	}
+	if s.tab == 0 || s.tab == 2 {
+		addSection("UML COMPONENTS", s.uml)
+	}
+	if s.tab == 0 || s.tab == 3 {
+		addSection("SYSTEM DESIGN", s.sys)
+	}
+	if len(rows) == before {
+		msg := "No matching stickers or components."
+		if q != "" {
+			msg = fmt.Sprintf("No matches for %q.", q)
+		} else if s.tab == 1 {
+			msg = "No saved stickers yet. Select items and press ☆, or download a sticker pack."
+		}
+		rows = append(rows, stickerRow{kind: 6, title: msg})
+	}
+
+	tabLabels := [4]string{"All", "Stickers", "UML", "System"}
 	return layout.Inset{Top: 8, Left: 16, Right: 12, Bottom: 12}.Layout(gtx, func(gtx C) D {
-		return material.List(a.th, &s.scroll).Layout(gtx, rows+2, func(gtx C, i int) D {
-			switch {
-			case i == 0:
+		return material.List(a.th, &s.scroll).Layout(gtx, len(rows), func(gtx C, i int) D {
+			row := rows[i]
+			switch row.kind {
+			case 0:
 				return head(gtx)
-			case i == 1:
-				return layout.Inset{Top: 4, Bottom: 10}.Layout(gtx, func(gtx C) D { return a.text(gtx, hint, cMuted, 12) })
+			case 1:
+				return layout.Inset{Top: 6, Bottom: 6}.Layout(gtx, func(gtx C) D {
+					ch := []layout.FlexChild{
+						layout.Flexed(1, func(gtx C) D {
+							return a.wideFieldLive(gtx, &s.search, "Search stickers, UML, system design…")
+						}),
+					}
+					if q != "" {
+						ch = append(ch, layout.Rigid(func(gtx C) D {
+							return a.iconBtn(gtx, &s.searchClear, gClose, false, "Clear search")
+						}))
+					}
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, ch...)
+				})
+			case 2:
+				return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx C) D {
+					var chips []layout.Widget
+					for idx, label := range tabLabels {
+						idx, label := idx, label
+						chips = append(chips, func(gtx C) D {
+							return a.chip(gtx, &s.tabs[idx], label, s.tab == idx)
+						})
+					}
+					return flow(gtx, chips...)
+				})
+			case 3:
+				return layout.Inset{Top: 2, Bottom: 8}.Layout(gtx, func(gtx C) D { return a.text(gtx, hint, cMuted, 12) })
+			case 4:
+				return layout.Inset{Top: 6, Bottom: 4}.Layout(gtx, func(gtx C) D { return a.title(gtx, row.title) })
+			case 6:
+				return layout.Inset{Top: 12, Bottom: 12}.Layout(gtx, func(gtx C) D { return a.text(gtx, row.title, cMuted, 12) })
 			}
-			r := i - 2
 			gap := gtx.Dp(8)
 			tw := (gtx.Constraints.Max.X - (cols-1)*gap) / cols
 			var ch []layout.FlexChild
-			for c := 0; c < cols && r*cols+c < len(s.list); c++ {
-				st := s.list[r*cols+c]
+			for c, st := range row.items {
+				st := st
 				if c > 0 {
 					ch = append(ch, layout.Rigid(func(gtx C) D { return D{Size: image.Pt(gap, 0)} }))
 				}
@@ -214,22 +364,26 @@ func (a *App) stickerTile(gtx C, st *sticker, w int) D {
 		cl.Pop()
 		return D{Size: r.Max}
 	})
-	if st.use.Hovered() || st.del.Hovered() || st.dl.Hovered() {
+	if st.use.Hovered() || (st.path != "" && st.del.Hovered()) || st.dl.Hovered() {
 		x := gtx.Dp(18)
-		t := op.Offset(image.Pt(w-x-gtx.Dp(4), gtx.Dp(4))).Push(gtx.Ops)
-		st.del.Layout(gtx, func(gtx C) D {
-			r := image.Rectangle{Max: image.Pt(x, x)}
-			paint.FillShape(gtx.Ops, cDanger, clip.Ellipse(r).Op(gtx.Ops))
-			t := op.Offset(image.Pt(gtx.Dp(3), gtx.Dp(3))).Push(gtx.Ops)
-			gDelete(gtx, x-gtx.Dp(6), cWhite)
+		dlX := w - x - gtx.Dp(4)
+		if st.path != "" {
+			t := op.Offset(image.Pt(w-x-gtx.Dp(4), gtx.Dp(4))).Push(gtx.Ops)
+			st.del.Layout(gtx, func(gtx C) D {
+				r := image.Rectangle{Max: image.Pt(x, x)}
+				paint.FillShape(gtx.Ops, cDanger, clip.Ellipse(r).Op(gtx.Ops))
+				t := op.Offset(image.Pt(gtx.Dp(3), gtx.Dp(3))).Push(gtx.Ops)
+				gDelete(gtx, x-gtx.Dp(6), cWhite)
+				t.Pop()
+				if st.del.Hovered() {
+					a.tooltip(gtx, "Delete sticker", image.Pt(x/2, x+gtx.Dp(4)))
+				}
+				return D{Size: r.Max}
+			})
 			t.Pop()
-			if st.del.Hovered() {
-				a.tooltip(gtx, "Delete sticker", image.Pt(x/2, x+gtx.Dp(4)))
-			}
-			return D{Size: r.Max}
-		})
-		t.Pop()
-		d := op.Offset(image.Pt(w-2*x-gtx.Dp(8), gtx.Dp(4))).Push(gtx.Ops)
+			dlX = w - 2*x - gtx.Dp(8)
+		}
+		d := op.Offset(image.Pt(dlX, gtx.Dp(4))).Push(gtx.Ops)
 		st.dl.Layout(gtx, func(gtx C) D {
 			r := image.Rectangle{Max: image.Pt(x, x)}
 			paint.FillShape(gtx.Ops, cAccent, clip.Ellipse(r).Op(gtx.Ops))
@@ -242,6 +396,20 @@ func (a *App) stickerTile(gtx C, st *sticker, w int) D {
 			return D{Size: r.Max}
 		})
 		d.Pop()
+	}
+	if st.name != "" && st.path == "" {
+		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return d }),
+			layout.Rigid(func(gtx C) D {
+				return layout.Inset{Top: 3}.Layout(gtx, func(gtx C) D {
+					l := material.Body2(a.th, st.name)
+					l.Color = cMuted
+					l.TextSize = 11
+					l.MaxLines = 1
+					return l.Layout(gtx)
+				})
+			}),
+		)
 	}
 	return d
 }
