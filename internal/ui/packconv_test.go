@@ -27,13 +27,13 @@ import (
 func TestImageStickerEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	// An SVG logo (devicon) and a PNG emoji (Noto).
-	if err := fetchImageSticker(dir, "Devicon", "Go", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/go/go-original.svg"); err != nil {
+	if _, _, err := fetchImageSticker(dir, "Devicon", "Go", []string{"go", "golang"}, "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/go/go-original.svg"); err != nil {
 		t.Fatalf("svg: %v", err)
 	}
-	if err := fetchImageSticker(dir, "Noto", "sparkles", "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2728.png"); err != nil {
+	if _, _, err := fetchImageSticker(dir, "Noto", "sparkles", []string{"sparkle"}, "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2728.png"); err != nil {
 		t.Fatalf("png: %v", err)
 	}
-	if err := fetchImageSticker(dir, "Devicon", "C (plain variant)", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/c/c-original.svg"); err != nil {
+	if _, _, err := fetchImageSticker(dir, "Devicon", "C (plain variant)", []string{"c++", "cpp"}, "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/c/c-original.svg"); err != nil {
 		t.Fatalf("plain fallback: %v", err) // must retry as c-plain.svg
 	}
 	files, _ := filepath.Glob(filepath.Join(dir, "*.xopp"))
@@ -54,6 +54,8 @@ func TestImageStickerEndToEnd(t *testing.T) {
 		}
 		if img := items[0].(*document.RawElement); img.Image() == nil {
 			t.Fatalf("%s: image payload doesn't decode", filepath.Base(f))
+		} else if img.Attr("inkTags") == "" {
+			t.Fatalf("%s: missing inkTags", filepath.Base(f))
 		}
 		if b, ok := d.Pages[0].ContentBounds(); !ok || b.Max.X <= 0 {
 			t.Fatalf("%s: no content bounds", filepath.Base(f))

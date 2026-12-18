@@ -63,20 +63,22 @@ const previewCount = 6 // sample stickers shown per pack
 // packSticker is one picture in a pack, fetched straight from its CDN and
 // turned into a sticker (.xopp) when the pack is installed.
 type packSticker struct {
-	Name string `json:"name"`
-	URL  string `json:"url"`
+	Name string   `json:"name"`
+	URL  string   `json:"url"`
+	Tags []string `json:"tags,omitempty"`
 }
 
 type stickerPack struct {
-	ID          string         `json:"id"`
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Count       int            `json:"count"`
-	Version     int            `json:"version"`
-	URL         string         `json:"url"`
-	SHA256      string         `json:"sha256"`
-	License     string         `json:"license"`
-	Stickers    []packSticker  `json:"stickers"`
+	ID          string        `json:"id"`
+	Name        string        `json:"name"`
+	Description string        `json:"description"`
+	Tags        []string      `json:"tags,omitempty"`
+	Count       int           `json:"count"`
+	Version     int           `json:"version"`
+	URL         string        `json:"url"`
+	SHA256      string        `json:"sha256"`
+	License     string        `json:"license"`
+	Stickers    []packSticker `json:"stickers"`
 }
 
 type packInstall struct {
@@ -94,7 +96,7 @@ type packState struct {
 	problem     string
 	packs       []stickerPack
 	installs    map[string]*packInstall
-	installed   map[string]int // pack id -> installed version
+	installed   map[string]int             // pack id -> installed version
 	previews    map[string][]paint.ImageOp // pack id -> first few stickers, as thumbnails
 	previewBusy map[string]bool
 	close       widget.Clickable
@@ -166,7 +168,7 @@ func getPackCatalogue() ([]stickerPack, error) {
 	var m struct {
 		Packs []stickerPack `json:"packs"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&m); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&m); err != nil {
 		return nil, err
 	}
 	packs := m.Packs[:0]
@@ -278,13 +280,31 @@ func (a *App) installPack(p stickerPack) {
 	go func() {
 		// Download in the background, updating the progress bar as each
 		// picture lands; a.redraw() asks the UI for a new frame.
+		old := scanStickerFiles(dir)
 		var problems []string
 		n := 0
 		for i, s := range p.Stickers {
-			if err := fetchImageSticker(dir, p.Name, s.Name, s.URL); err != nil {
+			tags := packStickerTags(p, s)
+			path, key, err := fetchImageSticker(dir, p.Name, s.Name, tags, s.URL)
+			if err != nil {
 				problems = append(problems, err.Error())
 			} else {
 				n++
+				// An update replaces the old copies: same pack and name or
+				// picture, plus legacy pack stickers saved before metadata.
+				for j := range old {
+					o := &old[j]
+					if o.path == "" || o.path == path {
+						continue
+					}
+					sameSticker := o.pack == p.Name && (o.name == s.Name || (o.image != "" && o.image == key))
+					legacyImage := o.pack == "" && o.name == "" && o.image != "" && o.image == key
+					if sameSticker || legacyImage {
+						if os.Remove(o.path) == nil {
+							o.path = ""
+						}
+					}
+				}
 			}
 			st.done = i + 1
 			a.redraw()
@@ -317,25 +337,104 @@ func (a *App) installPack(p stickerPack) {
 	}()
 }
 
+// packStickerTags combines a sticker's own tags with its pack's tags and
+// description, so searching finds it by category or friendly name too.
+func packStickerTags(p stickerPack, s packSticker) []string {
+	raw := make([]string, 0, len(p.Tags)+len(s.Tags)+3)
+	raw = append(raw, p.Tags...)
+	raw = append(raw, s.Tags...)
+	if p.Name != "" {
+		raw = append(raw, p.Name)
+	}
+	if p.Description != "" {
+		raw = append(raw, p.Description)
+	}
+	if s.Name != "" {
+		raw = append(raw, s.Name)
+	}
+	return cleanStickerTags(raw)
+}
+
+func cleanStickerTags(tags []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(tags))
+	for _, t := range tags {
+		t = strings.ToLower(strings.TrimSpace(t))
+		if t == "" || seen[t] {
+			continue
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	return out
+}
+
+// stickerImageKey identifies a sticker picture by its embedded image data,
+// so an updating pack can replace a legacy copy that had no metadata.
+func stickerImageKey(inner string) string {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(inner)))
+	return hex.EncodeToString(sum[:])
+}
+
+type stickerFileMeta struct {
+	path  string
+	pack  string
+	name  string
+	image string
+}
+
+func scanStickerFiles(dir string) []stickerFileMeta {
+	files, _ := filepath.Glob(filepath.Join(dir, "*.xopp"))
+	out := make([]stickerFileMeta, 0, len(files))
+	for _, f := range files {
+		d, err := document.OpenFile(f)
+		if err != nil || len(d.Pages) == 0 {
+			continue
+		}
+		m := stickerFileMeta{path: f}
+		for _, l := range d.Pages[0].Layers {
+			for _, it := range l.Items {
+				el, ok := it.(*document.RawElement)
+				if !ok {
+					continue
+				}
+				if m.name == "" {
+					m.name = el.Attr("inkName")
+				}
+				if m.pack == "" {
+					m.pack = el.Attr("inkPack")
+				}
+				if m.image == "" && el.Name == "image" && strings.TrimSpace(el.Inner) != "" {
+					m.image = stickerImageKey(el.Inner)
+				}
+			}
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
 // fetchImageSticker downloads one picture (PNG, JPEG, GIF or SVG), turns it
-// into a sticker notebook file in the sticker folder.
-func fetchImageSticker(dir, pack, name, url string) error {
+// into a sticker notebook file in the sticker folder, and returns its path
+// and image key.
+func fetchImageSticker(dir, pack, name string, tags []string, url string) (string, string, error) {
 	data, err := fetchImage(url)
 	if err != nil && strings.HasSuffix(url, "-original.svg") {
 		// Devicon keeps some icons only as the -plain variant.
 		data, err = fetchImage(strings.Replace(url, "-original.svg", "-plain.svg", 1))
 	}
 	if err != nil {
-		return fmt.Errorf("%s: %v", name, err)
+		return "", "", fmt.Errorf("%s: %v", name, err)
 	}
 	png, err := stickerPNG(data)
 	if err != nil {
-		return fmt.Errorf("%s: %v", name, err)
+		return "", "", fmt.Errorf("%s: %v", name, err)
 	}
-	if err := writeImageSticker(dir, pack, name, png); err != nil {
-		return fmt.Errorf("%s: %v", name, err)
+	path, key, err := writeImageSticker(dir, pack, name, tags, png)
+	if err != nil {
+		return "", "", fmt.Errorf("%s: %v", name, err)
 	}
-	return nil
+	return path, key, nil
 }
 
 func fetchImage(url string) ([]byte, error) {
@@ -398,9 +497,10 @@ func stickerPNG(data []byte) ([]byte, error) {
 // writeImageSticker wraps a PNG in a one-page notebook file (a Xournal++
 // <image> element, the same thing pasting a picture makes) in the sticker
 // folder. The picture is drawn 72 pt tall, whatever its pixel size.
-func writeImageSticker(dir, pack, name string, png []byte) error {
+func writeImageSticker(dir, pack, name string, tags []string, png []byte) (string, string, error) {
 	const side, pad = 88.0, 8.0
-	el := &document.RawElement{Name: "image", Inner: base64.StdEncoding.EncodeToString(png)}
+	inner := base64.StdEncoding.EncodeToString(png)
+	el := &document.RawElement{Name: "image", Inner: inner}
 	el.SetAttr("left", document.FormatNum(pad))
 	el.SetAttr("top", document.FormatNum(pad))
 	el.SetAttr("right", document.FormatNum(side-pad))
@@ -411,11 +511,14 @@ func writeImageSticker(dir, pack, name string, png []byte) error {
 	if pack != "" {
 		el.SetAttr("inkPack", pack)
 	}
+	if cleaned := cleanStickerTags(tags); len(cleaned) > 0 {
+		el.SetAttr("inkTags", strings.Join(cleaned, " "))
+	}
 	page := document.NewPage(side, side, document.StylePlain, document.White)
 	page.TopLayer().Items = []document.Item{el}
 	f, err := os.CreateTemp(dir, "pack-*.xopp")
 	if err != nil {
-		return err
+		return "", "", err
 	}
 	path := f.Name()
 	err = document.Save(f, &document.Document{Pages: []*document.Page{page}})
@@ -424,12 +527,16 @@ func writeImageSticker(dir, pack, name string, png []byte) error {
 	}
 	if err != nil {
 		os.Remove(path)
-		return err
+		return "", "", err
 	}
 	// Sticker names are timestamps (newest first in the panel); give each
 	// file a unique, ordered name like saveSticker does.
 	dst := filepath.Join(dir, fmt.Sprintf("%d.xopp", time.Now().UnixNano()))
-	return os.Rename(path, dst)
+	if err := os.Rename(path, dst); err != nil {
+		os.Remove(path)
+		return "", "", err
+	}
+	return dst, stickerImageKey(inner), nil
 }
 
 // downloadPack fetches a pack zip and copies its .xopp stickers into the
@@ -459,7 +566,7 @@ func downloadPack(p stickerPack) error {
 		return errors.New("the pack is too big to install")
 	}
 	if p.SHA256 != "" {
-		if sum := hex.EncodeToString(sha256.New().Sum(data)) ; sum != strings.ToLower(p.SHA256) {
+		if sum := hex.EncodeToString(sha256.New().Sum(data)); sum != strings.ToLower(p.SHA256) {
 			return errors.New("the downloaded pack didn't match its checksum")
 		}
 	}

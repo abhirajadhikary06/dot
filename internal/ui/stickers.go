@@ -31,6 +31,7 @@ import (
 type sticker struct {
 	path    string
 	name    string
+	pack    string
 	section string
 	search  string
 	items   []document.Item
@@ -82,7 +83,7 @@ func (a *App) loadStickers() {
 		}
 		var items []document.Item
 		var meta []string
-		var name string
+		var name, pack string
 		for _, l := range p.Layers {
 			for _, it := range l.Items {
 				items = append(items, it)
@@ -94,7 +95,13 @@ func (a *App) loadStickers() {
 						meta = append(meta, n)
 					}
 					if pk := el.Attr("inkPack"); pk != "" {
+						if pack == "" {
+							pack = pk
+						}
 						meta = append(meta, pk)
+					}
+					if tg := el.Attr("inkTags"); tg != "" {
+						meta = append(meta, tg)
 					}
 					if el.Name == "text" && strings.TrimSpace(el.Inner) != "" {
 						meta = append(meta, strings.TrimSpace(el.Inner))
@@ -106,6 +113,7 @@ func (a *App) loadStickers() {
 		s.list = append(s.list, &sticker{
 			path:    f,
 			name:    name,
+			pack:    pack,
 			section: "Stickers",
 			search:  strings.Join(meta, " "),
 			items:   items,
@@ -267,7 +275,25 @@ func (a *App) stickerPanel(gtx C) D {
 
 	before := len(rows)
 	if s.tab == 0 || s.tab == 1 {
-		addSection("MY STICKERS", s.list)
+		var custom []*sticker
+		var packs []string
+		groups := map[string][]*sticker{}
+		for _, st := range s.list {
+			if st.pack == "" {
+				custom = append(custom, st)
+				continue
+			}
+			if _, ok := groups[st.pack]; !ok {
+				packs = append(packs, st.pack)
+			}
+			groups[st.pack] = append(groups[st.pack], st)
+		}
+		if len(custom) > 0 {
+			addSection("MY STICKERS", custom)
+		}
+		for _, pk := range packs {
+			addSection(strings.ToUpper(pk), groups[pk])
+		}
 	}
 	if s.tab == 0 || s.tab == 2 {
 		addSection("UML COMPONENTS", s.uml)
@@ -397,11 +423,12 @@ func (a *App) stickerTile(gtx C, st *sticker, w int) D {
 		})
 		d.Pop()
 	}
-	if st.name != "" && st.path == "" {
+	if st.name != "" {
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return d }),
 			layout.Rigid(func(gtx C) D {
 				return layout.Inset{Top: 3}.Layout(gtx, func(gtx C) D {
+					gtx.Constraints.Min.X, gtx.Constraints.Max.X = w, w
 					l := material.Body2(a.th, st.name)
 					l.Color = cMuted
 					l.TextSize = 11

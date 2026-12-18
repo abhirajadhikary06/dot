@@ -1727,6 +1727,7 @@ func (a *App) typing(gtx C) bool {
 		gtx.Source.Focused(&a.exportUI.to) || gtx.Source.Focused(&a.linkUI.field) || a.graphTyping(gtx) ||
 		(a.calcUI.focusedEditor(gtx) != nil) ||
 		gtx.Source.Focused(&a.exportUI.header) || gtx.Source.Focused(&a.statsUI.confirmEd) ||
+		gtx.Source.Focused(&a.stickerUI.search) ||
 		a.findUI.on && gtx.Source.Focused(&a.findUI.field) || a.paletteUI.on || a.searchingShortcuts(gtx) || a.liveTyping(gtx)
 }
 
