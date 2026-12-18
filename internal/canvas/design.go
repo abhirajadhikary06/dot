@@ -45,6 +45,14 @@ func expandGroups(page *document.Page, items []selItem) []selItem {
 }
 
 // SelectionGrouped reports whether the selection is exactly one group.
+// SelectionCount returns how many items are currently selected.
+func (c *Canvas) SelectionCount() int {
+	if c.sel == nil {
+		return 0
+	}
+	return len(c.sel.items)
+}
+
 func (c *Canvas) SelectionGrouped() bool {
 	if c.sel == nil {
 		return false

@@ -59,6 +59,16 @@ func iconGlyph(data []byte) glyph {
 	}
 }
 
+func groupGlyph(gtx C, sz int, col color.NRGBA) {
+	s := float32(sz)
+	w := max(1, s*0.10)
+	r := max(1, int(s*0.14))
+	a := image.Rect(int(s*0.14), int(s*0.14), int(s*0.64), int(s*0.64))
+	b := image.Rect(int(s*0.36), int(s*0.36), int(s*0.86), int(s*0.86))
+	paint.FillShape(gtx.Ops, col, clip.Stroke{Path: clip.UniformRRect(a, r).Path(gtx.Ops), Width: w}.Op())
+	paint.FillShape(gtx.Ops, col, clip.Stroke{Path: clip.UniformRRect(b, r).Path(gtx.Ops), Width: w}.Op())
+}
+
 // eraserGlyph: material icons have no eraser, so draw one: a tilted
 // two-tone block.
 func eraserGlyph(gtx C, sz int, col color.NRGBA) {
@@ -204,6 +214,7 @@ var (
 	gReturn    = iconGlyph(icons.HardwareKeyboardReturn)
 	gMinus     = iconGlyph(icons.ContentRemove)
 	gBack      = iconGlyph(icons.ActionFlipToBack)
+	gGroup     = groupGlyph
 	gSend      = iconGlyph(icons.ContentSend)
 	gBullets   = iconGlyph(icons.EditorFormatListBulleted)
 	gTasks     = iconGlyph(icons.ToggleCheckBox)
