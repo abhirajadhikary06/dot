@@ -153,3 +153,34 @@ func TestBoxSelect(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteShapeRemovesConnectedArrows(t *testing.T) {
+	c, frame := addPageCanvas(t)
+	page := c.Doc.Pages[0]
+	layer := page.TopLayer()
+	box := boxAt(f32.Pt(100, 100), f32.Pt(180, 160))
+	layer.Items = []document.Item{box}
+	c.Tool = Select
+	c.sel = newSelection(page, []selItem{{layer, box}})
+	frame()
+	if !c.Sprout(0) {
+		t.Fatal("Sprout failed")
+	}
+	boxes, arrows := strokes(page)
+	if len(boxes) != 2 || len(arrows) != 1 {
+		t.Fatalf("got %d boxes, %d arrows; want 2, 1", len(boxes), len(arrows))
+	}
+	// Delete the original box; the connected arrow should be removed too.
+	c.sel = newSelection(page, []selItem{{layer, box}})
+	c.DeleteSelection()
+	boxes, arrows = strokes(page)
+	if len(boxes) != 1 || len(arrows) != 0 {
+		t.Fatalf("after delete: %d boxes, %d arrows; want 1, 0", len(boxes), len(arrows))
+	}
+	// Undo should restore both the box and its connected arrow.
+	c.History.Undo(c.Doc)
+	boxes, arrows = strokes(page)
+	if len(boxes) != 2 || len(arrows) != 1 {
+		t.Fatalf("after undo: %d boxes, %d arrows; want 2, 1", len(boxes), len(arrows))
+	}
+}

@@ -987,9 +987,30 @@ func (c *Canvas) DeleteSelection() {
 		return
 	}
 	c.bake()
+	page := c.sel.page
+	in := make(map[document.Item]bool, len(c.sel.items))
 	var batch document.Batch
 	for _, si := range c.sel.items {
-		batch = append(batch, &document.RemoveItem{Page: c.sel.page, Layer: si.layer, Item: si.item})
+		in[si.item] = true
+		batch = append(batch, &document.RemoveItem{Page: page, Layer: si.layer, Item: si.item})
+	}
+	// Also remove connector arrows stuck to any deleted shape (and their labels).
+	for _, l := range page.Layers {
+		for _, it := range l.Items {
+			a, ok := it.(*document.Stroke)
+			if !ok || a.Bind == 0 || a.Locked || in[a] {
+				continue
+			}
+			sa, sb := stuckShapes(page, a)
+			if in[sa] || in[sb] {
+				in[a] = true
+				batch = append(batch, &document.RemoveItem{Page: page, Layer: l, Item: a})
+				if lb, ll := arrowLabel(page, a); lb != nil && !in[lb] && !document.IsLocked(lb) {
+					in[lb] = true
+					batch = append(batch, &document.RemoveItem{Page: page, Layer: ll, Item: lb})
+				}
+			}
+		}
 	}
 	c.History.Do(c.Doc, batch)
 	c.sel = nil
