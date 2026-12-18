@@ -33,7 +33,7 @@ func compBox(x0, y0, x1, y1 float32, fill, stroke color.NRGBA, dashed bool) *doc
 		Points: ink.Build(ink.Rect, f32.Pt(x0, y0), f32.Pt(x1, y1)),
 	}
 	if dashed {
-		s.Style = document.StyleDashed
+		s.Style = "dash"
 	}
 	return s
 }
@@ -46,7 +46,7 @@ func compLine(x0, y0, x1, y1 float32, col color.NRGBA, dashed bool) *document.St
 		Points: []f32.Point{f32.Pt(x0, y0), f32.Pt(x1, y1)},
 	}
 	if dashed {
-		s.Style = document.StyleDashed
+		s.Style = "dash"
 	}
 	return s
 }
@@ -68,7 +68,7 @@ func compCircle(cx, cy, rx, ry float32, fill, stroke color.NRGBA) *document.Stro
 		Color:  stroke,
 		Fill:   fill,
 		Width:  1.6,
-		Points: ink.Build(ink.Circle, f32.Pt(cx-rx, cy-ry), f32.Pt(cx+rx, cy+ry)),
+		Points: ink.Build(ink.Ellipse, f32.Pt(cx-rx, cy-ry), f32.Pt(cx+rx, cy+ry)),
 	}
 }
 

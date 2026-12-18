@@ -27,13 +27,13 @@ import (
 func TestImageStickerEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	// An SVG logo (devicon) and a PNG emoji (Noto).
-	if err := fetchImageSticker(dir, "Go", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/go/go-original.svg"); err != nil {
+	if err := fetchImageSticker(dir, "Devicon", "Go", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/go/go-original.svg"); err != nil {
 		t.Fatalf("svg: %v", err)
 	}
-	if err := fetchImageSticker(dir, "sparkles", "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2728.png"); err != nil {
+	if err := fetchImageSticker(dir, "Noto", "sparkles", "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/png/512/emoji_u2728.png"); err != nil {
 		t.Fatalf("png: %v", err)
 	}
-	if err := fetchImageSticker(dir, "C (plain variant)", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/c/c-original.svg"); err != nil {
+	if err := fetchImageSticker(dir, "Devicon", "C (plain variant)", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/c/c-original.svg"); err != nil {
 		t.Fatalf("plain fallback: %v", err) // must retry as c-plain.svg
 	}
 	files, _ := filepath.Glob(filepath.Join(dir, "*.xopp"))
