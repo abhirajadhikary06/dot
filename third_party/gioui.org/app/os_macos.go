@@ -5,6 +5,7 @@
 package app
 
 import (
+	"bytes"
 	"errors"
 	"image"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+	"unsafe"
 
 	"gioui.org/internal/f32"
 	"gioui.org/io/event"
@@ -741,6 +743,32 @@ func gio_onPointerGone(h C.uintptr_t, taken C.int) {
 	} else if w.pointerBtns == 0 { // a drag may leave and come back
 		w.ProcessEvent(pointer.Event{Kind: pointer.Leave, Source: pointer.Mouse, Position: f32.Pt(-1, -1)})
 	}
+}
+
+// dot patch: native file drag/drop callbacks.
+//
+//export gio_onFileDrag
+func gio_onFileDrag(h C.uintptr_t, active C.int, x, y C.CGFloat) {
+	w := windowFor(h)
+	pos := windowPoint(w, x, y)
+	w.ProcessEvent(FileDragEvent{Active: active != 0, Position: pos})
+}
+
+//export gio_onFileDrop
+func gio_onFileDrop(h C.uintptr_t, data unsafe.Pointer, n C.int, x, y C.CGFloat) {
+	w := windowFor(h)
+	pos := windowPoint(w, x, y)
+	var files []string
+	for _, p := range bytes.Split(C.GoBytes(data, n), []byte{0}) {
+		if len(p) > 0 {
+			files = append(files, string(p))
+		}
+	}
+	w.ProcessEvent(FileDropEvent{Files: files, Position: pos})
+}
+
+func windowPoint(w *window, x, y C.CGFloat) image.Point {
+	return image.Pt(int(float32(x)*w.scale+.5), int(float32(y)*w.scale+.5))
 }
 
 //export gio_onDraw

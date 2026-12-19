@@ -209,7 +209,7 @@ func menus(st menuState, native bool) []menubar.Menu {
 	write := st.home // nothing on a page to edit
 	edit := []menubar.Item{free(act("Undo", actUndo), st.home || !st.undo), free(act("Redo", actRedo), st.home || !st.redo), sep,
 		fixed("cut", "Cut", kb(kSC, "X"), !st.typing && (write || !st.sel)), fixed("copy", "Copy", kb(kSC, "C"), !st.typing && (write || !st.sel)),
-		fixed("paste", "Paste", kb(kSC, "V"), !st.typing && write), fixed("selectAll", "Select All", kb(kSC, "A"), !st.typing && write), sep,
+		fixed("paste", "Paste", kb(kSC, "V"), !st.typing), fixed("selectAll", "Select All", kb(kSC, "A"), !st.typing && write), sep,
 		free(act("Duplicate", actDuplicate), st.home || !st.sel), free(act("Group", actGroup), st.home || !st.sel),
 		free(act("Ungroup", actUngroup), st.home || !st.sel), free(act("Bring to Front", actFront), st.home || !st.sel),
 		free(act("Send to Back", actBack), st.home || !st.sel), free(act("Lock in Place", actLock), st.home || !st.sel), sep,
@@ -358,7 +358,7 @@ func (a *App) runMenu(gtx C, id string, was *widget.Editor) {
 		if ed != nil {
 			gtx.Execute(clipboard.ReadCmd{Tag: ed})
 			gtx.Execute(key.FocusCmd{Tag: ed})
-		} else if !a.home {
+		} else {
 			a.paste()
 		}
 	case "selectAll":

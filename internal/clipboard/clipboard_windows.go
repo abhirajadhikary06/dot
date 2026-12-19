@@ -14,6 +14,7 @@ import (
 )
 
 var (
+	shell32                        = windows.NewLazySystemDLL("shell32.dll")
 	user32                         = windows.NewLazySystemDLL("user32.dll")
 	kernel32                       = windows.NewLazySystemDLL("kernel32.dll")
 	procOpenClipboard              = user32.NewProc("OpenClipboard")
@@ -22,14 +23,16 @@ var (
 	procIsClipboardFormatAvailable = user32.NewProc("IsClipboardFormatAvailable")
 	procRegisterClipboardFormatW   = user32.NewProc("RegisterClipboardFormatW")
 	procGetClipboardSequenceNumber = user32.NewProc("GetClipboardSequenceNumber")
+	procDragQueryFileW             = shell32.NewProc("DragQueryFileW")
 	procGlobalLock                 = kernel32.NewProc("GlobalLock")
 	procGlobalUnlock               = kernel32.NewProc("GlobalUnlock")
 	procGlobalSize                 = kernel32.NewProc("GlobalSize")
 )
 
 const (
-	cfUnicodeText = 13
 	cfDIB         = 8
+	cfUnicodeText = 13
+	cfHDROP       = 15
 )
 
 func changeCount() int64 {
@@ -128,6 +131,36 @@ func readText() string {
 	}
 	u := unsafe.Slice((*uint16)(unsafe.Pointer(&b[0])), len(b)/2)
 	return windows.UTF16ToString(u)
+}
+
+func readFiles() []string {
+	if r, _, _ := procIsClipboardFormatAvailable.Call(cfHDROP); r == 0 {
+		return nil
+	}
+	if r, _, _ := procOpenClipboard.Call(0); r == 0 {
+		return nil
+	}
+	defer procCloseClipboard.Call()
+	h, _, _ := procGetClipboardData.Call(cfHDROP)
+	if h == 0 {
+		return nil
+	}
+	n, _, _ := procDragQueryFileW.Call(h, 0xffffffff, 0, 0)
+	if n == 0 || n > 10000 {
+		return nil
+	}
+	files := make([]string, 0, int(n))
+	for i := uintptr(0); i < n; i++ {
+		l, _, _ := procDragQueryFileW.Call(h, i, 0, 0)
+		if l == 0 || l > 0x7fff {
+			continue
+		}
+		buf := make([]uint16, int(l)+1)
+		if r, _, _ := procDragQueryFileW.Call(h, i, uintptr(unsafe.Pointer(&buf[0])), l+1); r > 0 {
+			files = append(files, windows.UTF16ToString(buf))
+		}
+	}
+	return files
 }
 
 // Writing images to the Windows clipboard isn't supported yet: the app

@@ -91,6 +91,9 @@ func (a *App) homeFiles(gtx C, shown []*noteInfo, query string, above int) D {
 		a.homeUI.sel.grid = nil
 		return a.homeEmpty(gtx, query)
 	}
+	if a.cfg.HomeList {
+		return a.homeListFiles(gtx, shown, query, above)
+	}
 	small, big := unit.Dp(140), unit.Dp(180)
 	switch a.cfg.CardSize {
 	case -1:

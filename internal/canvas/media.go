@@ -72,7 +72,9 @@ func setBox(el *document.RawElement, r document.Rect) {
 // InsertText pastes plain text as a text box in the middle of the view.
 func (c *Canvas) InsertText(s string) {
 	page, center := c.viewCenter()
-	c.addAndSelect(page, document.NewText(center, c.TextSize, c.PenColor, s))
+	t := document.NewText(center, c.TextSize, c.PenColor, s)
+	t.SetAttr("font", FontAttr(c.TextFont, c.TextBold, c.TextItalic))
+	c.addAndSelect(page, t)
 }
 
 func (c *Canvas) addAndSelect(page *document.Page, it document.Item) {

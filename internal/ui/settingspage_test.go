@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -69,6 +70,15 @@ func TestSettingsPage(t *testing.T) {
 	click(&s.sizes[2])
 	click(&s.cards[0])
 	click(&s.startLast)
+	click(&s.homeList)
+	caveat := slices.Index(canvas.FontFamilies, "Caveat")
+	if caveat < 0 {
+		t.Fatal("no Caveat font")
+	}
+	click(&s.styleFonts[caveat])
+	click(&s.styleSizes[4])
+	click(&s.styleBold)
+	click(&s.styleItalic)
 	click(&s.erasePrecise)
 	for _, b := range []*widget.Bool{&s.art, &s.labels, &s.askTrash, &s.keepButtons, &a.sketchB} {
 		b.Value = !b.Value
@@ -77,8 +87,12 @@ func TestSettingsPage(t *testing.T) {
 	frame()
 	got = settings.Load()
 	if got.Accent != "blue" || cAccent != accents[1].c || got.UIScale != 115 || uiScale != 115 || got.CardSize != -1 || !got.OpenLast || got.EraserMode != 1 ||
-		!got.NoPenArt || !got.NoFileLabels || !got.NoTrashAsk || !got.KeepButtons || !got.Sketch {
+		!got.HomeList || !got.NoPenArt || !got.NoFileLabels || !got.NoTrashAsk || !got.KeepButtons || !got.Sketch {
 		t.Fatalf("not kept: %+v", got)
+	}
+	if got.TextFont != "Caveat" || got.TextSize != textSizes[4] || !got.TextBold || !got.TextItalic ||
+		a.cv.TextFont != "Caveat" || a.cv.TextSize != textSizes[4] || !a.cv.TextBold || !a.cv.TextItalic {
+		t.Fatalf("default text style not kept: %+v", got)
 	}
 	a.cfg.Recent = []string{"/gone.dott"}
 	if a.lastNotebook() != "" {
@@ -103,6 +117,10 @@ func TestSettingsPage(t *testing.T) {
 	}
 	if got.Accent != "" || cAccent != darkPalette.accent || uiScale != 100 || got.UIScale != 0 || got.CardSize != 0 || got.KeepButtons || got.NoTrashAsk {
 		t.Errorf("not reset: %+v", got)
+	}
+	if got.HomeList || got.TextFont != "Sans" || got.TextSize != 14 || got.TextBold || got.TextItalic ||
+		a.cv.TextFont != "Sans" || a.cv.TextSize != 14 || a.cv.TextBold || a.cv.TextItalic {
+		t.Errorf("home layout or default text not reset: %+v", got)
 	}
 	if got.SaveDir != dir || !got.TourDone {
 		t.Error("reset lost the notebook folder or the tour")

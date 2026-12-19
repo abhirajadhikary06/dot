@@ -83,6 +83,14 @@ var (
 // paste handles ⌘V: whatever was copied most recently wins — an image or
 // text from another app, or ink copied inside dot!.
 func (a *App) paste() {
+	if files := clipboard.Files(); len(files) > 0 {
+		a.handleExternalFiles(files)
+		return
+	}
+	if a.home {
+		a.notify("Copy PDFs or notebooks to add them, or drag them here")
+		return
+	}
 	sysNewer := clipboard.ChangeCount() != a.copyMark
 	if sysNewer || !a.cv.HasClipboard() {
 		if img := clipboard.Image(); img != nil {
@@ -393,7 +401,9 @@ type App struct {
 	homeShown    bool // Home / Analytics were showing last frame: free them on leaving
 	statsShown   bool
 	boardShown   bool
-	copyMark     int64 // system clipboard change count when ink was last copied
+	copyMark     int64       // system clipboard change count when ink was last copied
+	winSize      image.Point // last frame size, for routing drops in a split window
+	dropHover    bool        // files are being dragged over this side
 
 	showPages, showSetup, showMenu, showStyle, showHelp bool
 	allPages                                            bool
@@ -631,6 +641,10 @@ func Run(w *app.Window, path string, opts Options) error {
 			return e.Err
 		case app.ViewEvent:
 			in.Attach(e)
+		case app.FileDragEvent:
+			a.setDropHover(e)
+		case app.FileDropEvent:
+			a.handleFileDrop(e)
 		case *app.ClosingEvent:
 			stats.Flush()
 			// Never lose work: save synchronously on close.
@@ -648,6 +662,10 @@ func Run(w *app.Window, path string, opts Options) error {
 			}
 		case app.FrameEvent:
 			idle.lastFrame.Store(time.Now().UnixNano())
+			a.winSize = e.Size
+			if a.pane != nil {
+				a.pane.winSize = e.Size
+			}
 			t0 := time.Now()
 			gtx := app.NewContext(frames.next(), e)
 			a.drainResults()
@@ -732,6 +750,8 @@ func (a *App) applySettings() {
 	cv.ShapeKind, cv.TextSize = ink.Shape(s.ShapeKind), s.TextSize
 	if s.TextFont != "" {
 		cv.TextFont = s.TextFont
+	} else {
+		cv.TextFont = "Sans"
 	}
 	cv.TextBold, cv.TextItalic = s.TextBold, s.TextItalic
 	cv.LineStyle, cv.FillColor = s.LineStyle, nrgba(s.FillColor)
@@ -1572,6 +1592,7 @@ func (a *App) layout(gtx C) {
 	a.queueBadges(gtx.Now)
 	a.checkRecaps(gtx)
 	a.maybeCheckUpdate(gtx)
+	defer a.fileDropOverlay(gtx)
 	defer a.notices(gtx)
 	defer a.watchUse(gtx)
 	if a.home {
@@ -1898,6 +1919,8 @@ func (a *App) handleKeys(gtx C) {
 		}
 		if a.home { // Home: only app-level shortcuts
 			switch {
+			case cmd && e.Name == "V":
+				a.paste()
 			case a.homeApp(act), a.homeKey(e):
 			case e.Name == key.NameEscape && a.home && a.homePage() == "notebooks" && a.showAccountIntro():
 				a.doneAccountIntro()

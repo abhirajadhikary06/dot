@@ -66,6 +66,8 @@ type Settings struct {
 	NoPenArt bool `json:",omitempty"`
 	// CardSize is how big Home's notebooks are: -1 small, 0, 1 large.
 	CardSize int `json:",omitempty"`
+	// HomeList shows Home's notebooks as a compact list, not cards.
+	HomeList bool `json:",omitempty"`
 	// NoFileLabels: no "PDF" or "Xournal++" on them.
 	NoFileLabels bool `json:",omitempty"`
 	// OpenLast starts in the last notebook, not on Home.
@@ -130,7 +132,7 @@ func Default() Settings {
 		PenColor: [4]uint8{0x10, 0x10, 0x10, 0xff}, PenWidth: 1.41, PenStyle: 1, // 1 = Ballpoint
 		Sensitivity: 0.6, Smoothing: 0.45, Taper: true, SnapShapes: true,
 		HighlighterColor: [4]uint8{0xff, 0xe0, 0x00, 0x7f}, HighlighterWidth: 8.5, HighlightSnap: true,
-		EraserRadius: 6, ShapeKind: 3, TextSize: 14, ShowPages: false,
+		EraserRadius: 6, ShapeKind: 3, TextSize: 14, TextFont: "Sans", ShowPages: false,
 	}
 }
 

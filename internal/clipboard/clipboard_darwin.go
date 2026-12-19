@@ -57,10 +57,38 @@ static char *cb_text(void) {
 		return strdup(s.UTF8String);
 	}
 }
+
+// cb_files returns the copied file paths as NUL-separated bytes (caller
+// frees), or NULL when no files are on the clipboard.
+static char *cb_files(int *len) {
+	@autoreleasepool {
+		NSPasteboard *pb = [NSPasteboard generalPasteboard];
+		NSArray *urls = [pb readObjectsForClasses:@[[NSURL class]]
+			options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}];
+		NSMutableData *buf = [NSMutableData data];
+		for (NSURL *u in urls) {
+			if (!u.isFileURL) continue;
+			NSString *path = u.path;
+			if (path == nil) continue;
+			const char *s = path.fileSystemRepresentation;
+			if (s == NULL) continue;
+			[buf appendBytes:s length:strlen(s) + 1];
+		}
+		if (buf.length == 0) return NULL;
+		*len = (int)buf.length;
+		char *out = malloc(buf.length);
+		if (out == NULL) return NULL;
+		memcpy(out, buf.bytes, buf.length);
+		return out;
+	}
+}
 */
 import "C"
 
-import "unsafe"
+import (
+	"bytes"
+	"unsafe"
+)
 
 func changeCount() int64 { return int64(C.cb_change()) }
 
@@ -88,4 +116,20 @@ func readText() string {
 	}
 	defer C.free(unsafe.Pointer(p))
 	return C.GoString(p)
+}
+
+func readFiles() []string {
+	var n C.int
+	p := C.cb_files(&n)
+	if p == nil {
+		return nil
+	}
+	defer C.free(unsafe.Pointer(p))
+	var out []string
+	for _, s := range bytes.Split(C.GoBytes(unsafe.Pointer(p), n), []byte{0}) {
+		if len(s) > 0 {
+			out = append(out, string(s))
+		}
+	}
+	return out
 }

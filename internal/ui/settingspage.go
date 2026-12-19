@@ -50,6 +50,10 @@ type settingsState struct {
 	accents                                 []widget.Clickable
 	sizes, cards                            [3]widget.Clickable
 	startHome, startLast                    widget.Clickable
+	homeGrid, homeList                      widget.Clickable
+	styleFonts                              []widget.Clickable
+	styleSizes                              [6]widget.Clickable
+	styleBold, styleItalic                  widget.Clickable
 	eraseWhole, erasePrecise                widget.Clickable
 	penDot, penCross                        widget.Clickable
 	art, labels, askTrash, keepButtons      widget.Bool
@@ -175,6 +179,36 @@ func (a *App) settingsClicks(gtx C) {
 	}
 	if s.startLast.Clicked(gtx) {
 		a.cfg.OpenLast = true
+		keep()
+	}
+	if s.homeGrid.Clicked(gtx) {
+		a.cfg.HomeList = false
+		keep()
+	}
+	if s.homeList.Clicked(gtx) {
+		a.cfg.HomeList = true
+		keep()
+	}
+	fam, bold, italic, size := a.cv.TextFont, a.cv.TextBold, a.cv.TextItalic, a.cv.TextSize
+	styleChanged := false
+	for i := range s.styleFonts {
+		if i < len(canvas.FontFamilies) && s.styleFonts[i].Clicked(gtx) {
+			fam, styleChanged = canvas.FontFamilies[i], true
+		}
+	}
+	for i := range s.styleSizes {
+		if s.styleSizes[i].Clicked(gtx) {
+			size, styleChanged = textSizes[i], true
+		}
+	}
+	if s.styleBold.Clicked(gtx) {
+		bold, styleChanged = !bold, true
+	}
+	if s.styleItalic.Clicked(gtx) {
+		italic, styleChanged = !italic, true
+	}
+	if styleChanged { // defaults for new text, not the text in progress
+		a.cv.TextFont, a.cv.TextBold, a.cv.TextItalic, a.cv.TextSize = fam, bold, italic, size
 		keep()
 	}
 	if s.eraseWhole.Clicked(gtx) {
@@ -379,6 +413,40 @@ func (a *App) settingsView(gtx C) D {
 	if len(s.accents) == 0 {
 		s.accents = make([]widget.Clickable, len(accents))
 	}
+	if len(s.styleFonts) != len(canvas.FontFamilies) {
+		s.styleFonts = make([]widget.Clickable, len(canvas.FontFamilies))
+	}
+	defaultText := func(gtx C) D {
+		fam := a.cv.TextFont
+		if fam == "" {
+			fam = "Sans"
+		}
+		var fonts []layout.Widget
+		for i, f := range canvas.FontFamilies {
+			i, f := i, f
+			fonts = append(fonts, func(gtx C) D {
+				return a.fontChip(gtx, &s.styleFonts[i], f, canvas.GioFont(f, false, false), f == fam)
+			})
+		}
+		styles := []layout.Widget{
+			func(gtx C) D {
+				return a.fontChip(gtx, &s.styleBold, "B", canvas.GioFont(fam, true, false), a.cv.TextBold)
+			},
+			func(gtx C) D {
+				return a.fontChip(gtx, &s.styleItalic, "I", canvas.GioFont(fam, false, true), a.cv.TextItalic)
+			},
+		}
+		for i, sz := range textSizes {
+			i, sz := i, sz
+			styles = append(styles, func(gtx C) D {
+				return a.chip(gtx, &s.styleSizes[i], fmt.Sprintf("%d", int(sz)), a.cv.TextSize == sz)
+			})
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return flow(gtx, fonts...) }),
+			layout.Rigid(func(gtx C) D { return flow(gtx, styles...) }),
+		)
+	}
 	curTheme := currentTheme()
 	themePicks := func(gtx C) D { return a.themeDropdown(gtx, curTheme) }
 	colours := func(gtx C) D {
@@ -421,6 +489,7 @@ func (a *App) settingsView(gtx C) D {
 	}}
 	home := group{gHome, "Home", []setting{
 		{"Start with", "When dot! opens.", pick(segment{&s.startHome, "Home", !a.cfg.OpenLast}, segment{&s.startLast, "Last notebook", a.cfg.OpenLast})},
+		{"Home layout", "Notebooks as a grid of covers or a compact list.", pick(segment{&s.homeGrid, "Grid", !a.cfg.HomeList}, segment{&s.homeList, "List", a.cfg.HomeList})},
 		{"Notebook size", "", size(&s.cards, a.cfg.CardSize+1)},
 		{"Sort by", "", pick(segment{&s.recent, "Recent", !a.homeUI.byName}, segment{&s.byName, "A–Z", a.homeUI.byName})},
 		{"File type labels", "PDF and Xournal++, on the notebooks.", on(&s.labels, "File type labels")},
@@ -436,6 +505,7 @@ func (a *App) settingsView(gtx C) D {
 		{"Draw and hold for shapes", "Hold the pen still and a rough shape becomes a clean one.", on(&a.snapB, "Draw and hold for shapes")},
 		{"Straight highlights", "The highlighter follows the line of words.", on(&a.hlSnapB, "Straight highlights")},
 		{"Hand-drawn shapes", "New shapes look sketched.", on(&a.sketchB, "Hand-drawn shapes")},
+		{"Default text style", "Font, size, bold and italic for new text.", defaultText},
 		{"Eraser removes", "", pick(segment{&s.eraseWhole, "Whole strokes", a.cv.EraserMode == canvas.EraseStroke}, segment{&s.erasePrecise, "Only what it touches", a.cv.EraserMode == canvas.ErasePartial})},
 		{"Pen pointer", "What the pen and highlighter show.", pick(segment{&s.penDot, "Dot", !a.cv.PenCrosshair}, segment{&s.penCross, "System cursor", a.cv.PenCrosshair})},
 		{"Keep buttons in view", "Undo, pages and the rest don't hide in the corners.", on(&s.keepButtons, "Keep buttons in view")},

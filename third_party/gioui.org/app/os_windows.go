@@ -73,6 +73,17 @@ var drivers []gpuAPI
 // winMap maps win32 HWNDs to *windows.
 var winMap sync.Map
 
+// dot patch: accept files dragged from Explorer.
+const wmDropFiles = 0x0233
+
+var (
+	shell32             = syscall.NewLazySystemDLL("shell32.dll")
+	procDragAcceptFiles = shell32.NewProc("DragAcceptFiles")
+	procDragQueryFileW  = shell32.NewProc("DragQueryFileW")
+	procDragQueryPoint  = shell32.NewProc("DragQueryPoint")
+	procDragFinish      = shell32.NewProc("DragFinish")
+)
+
 // iconID is the ID of the icon in the resource file.
 const iconID = 1
 
@@ -213,6 +224,7 @@ func (w *window) init() error {
 	if err != nil {
 		return err
 	}
+	procDragAcceptFiles.Call(uintptr(hwnd), 1) // dot patch
 	if err := windows.RegisterTouchWindow(hwnd, 0); err != nil {
 		return err
 	}
@@ -226,6 +238,32 @@ func (w *window) init() error {
 	}
 	w.hwnd = hwnd
 	return nil
+}
+
+// dorpFiles handles WM_DROPFILES from Explorer.
+// dot patch (not in upstream Gio).
+func (w *window) dropFiles(hdrop uintptr) {
+	defer procDragFinish.Call(hdrop)
+	n, _, _ := procDragQueryFileW.Call(hdrop, 0xffffffff, 0, 0)
+	if n == 0 || n > 10000 {
+		return
+	}
+	files := make([]string, 0, int(n))
+	for i := uintptr(0); i < n; i++ {
+		l, _, _ := procDragQueryFileW.Call(hdrop, i, 0, 0)
+		if l == 0 || l > 0x7fff {
+			continue
+		}
+		buf := make([]uint16, int(l)+1)
+		if r, _, _ := procDragQueryFileW.Call(hdrop, i, uintptr(unsafe.Pointer(&buf[0])), l+1); r > 0 {
+			files = append(files, syscall.UTF16ToString(buf))
+		}
+	}
+	var pt struct{ X, Y int32 }
+	procDragQueryPoint.Call(hdrop, uintptr(unsafe.Pointer(&pt)))
+	if len(files) > 0 {
+		w.ProcessEvent(FileDropEvent{Files: files, Position: image.Pt(int(pt.X), int(pt.Y))})
+	}
 }
 
 // update handles changes done by the user, and updates the configuration.
@@ -385,6 +423,9 @@ func windowProc(hwnd syscall.Handle, msg uint32, wParam, lParam uintptr) uintptr
 		// The system destroys the HWND for us.
 		w.hwnd = 0
 		windows.PostQuitMessage(0)
+		return 0
+	case wmDropFiles:
+		w.dropFiles(wParam)
 		return 0
 	case windows.WM_NCCALCSIZE:
 		if w.config.Decorated {

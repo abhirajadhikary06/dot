@@ -81,6 +81,14 @@ var (
 // paste handles ⌘V: whatever was copied most recently wins — an image or
 // text from another app, or ink copied inside dot!.
 func (a *App) paste() {
+	if files := clipboard.Files(); len(files) > 0 {
+		a.handleExternalFiles(files)
+		return
+	}
+	if a.home {
+		a.notify("Copy PDFs or notebooks to add them, or drag them here")
+		return
+	}
 	sysNewer := clipboard.ChangeCount() != a.copyMark
 	if sysNewer || !a.cv.HasClipboard() {
 		if img := clipboard.Image(); img != nil {
@@ -391,7 +399,9 @@ type App struct {
 	homeShown    bool // Home / Analytics were showing last frame: free them on leaving
 	statsShown   bool
 	boardShown   bool
-	copyMark     int64 // system clipboard change count when ink was last copied
+	copyMark     int64       // system clipboard change count when ink was last copied
+	winSize      image.Point // last frame size, for routing drops in a split window
+	dropHover    bool        // files are being dragged over this side
 
 	showPages, showSetup, showMenu, showStyle, showHelp bool
 	allPages                                            bool
@@ -690,6 +700,8 @@ func (a *App) applySettings() {
 	cv.ShapeKind, cv.TextSize = ink.Shape(s.ShapeKind), s.TextSize
 	if s.TextFont != "" {
 		cv.TextFont = s.TextFont
+	} else {
+		cv.TextFont = "Sans"
 	}
 	cv.TextBold, cv.TextItalic = s.TextBold, s.TextItalic
 	cv.LineStyle, cv.FillColor = s.LineStyle, nrgba(s.FillColor)
@@ -1723,6 +1735,8 @@ func (a *App) handleKeys(gtx C) {
 		}
 		if a.home { // Home: only app-level shortcuts
 			switch {
+			case cmd && e.Name == "V":
+				a.paste()
 			case a.homeApp(act), a.homeKey(e):
 			case e.Name == key.NameEscape && a.home && a.homePage() == "notebooks" && a.showAccountIntro():
 				a.doneAccountIntro()

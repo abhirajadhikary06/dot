@@ -10,6 +10,10 @@ func Image() []byte { return readImage() }
 // Text returns the clipboard text, or "".
 func Text() string { return readText() }
 
+// Files returns the paths of files copied in the system file manager
+// (Finder, Explorer, or a Linux file manager), or nil if there are none.
+func Files() []string { return readFiles() }
+
 // SetImage puts PNG bytes on the clipboard (to paste into slides, docs,
 // chats). It reports false where that isn't supported.
 func SetImage(png []byte) bool { return writeImage(png) }

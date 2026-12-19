@@ -31,5 +31,10 @@ Changes, all marked "dot patch":
   given back; it is now freed when it is over 4× what the last ~2 seconds
   of frames needed.
 
+- app/app.go, app/window.go, app/os_macos.m, app/os_macos.go,
+  app/os_windows.go: external file drag and drop. Adds app.FileDropEvent
+  and app.FileDragEvent (delivered through Window.Event), registers the
+  main view as an NSDraggingDestination for file URLs on macOS, and
+  accepts WM_DROPFILES drops on Windows.
 To upgrade Gio: copy the new release here, reapply these changes, and
 bump the version in go.mod.

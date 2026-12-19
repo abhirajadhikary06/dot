@@ -117,6 +117,9 @@ type eventSummary struct {
 	framePending bool
 	closing      *ClosingEvent
 	destroy      *DestroyEvent
+	// dot patch: external file drag/drop events.
+	fileDrag *FileDragEvent
+	fileDrop *FileDropEvent
 }
 
 type callbacks struct {
@@ -589,6 +592,14 @@ func (w *Window) nextEvent() (event.Event, bool) {
 		// Clear pending events after DestroyEvent is delivered.
 		*s = eventSummary{}
 		return e, true
+	case s.fileDrop != nil:
+		e := *s.fileDrop
+		s.fileDrop = nil
+		return e, true
+	case s.fileDrag != nil:
+		e := *s.fileDrag
+		s.fileDrag = nil
+		return e, true
 	case s.cfg != nil:
 		e := *s.cfg
 		s.cfg = nil
@@ -661,6 +672,11 @@ func (w *Window) processEvent(e event.Event) bool {
 		w.coalesced.destroy = &e2
 	case *ClosingEvent:
 		w.coalesced.closing = e2
+	case FileDropEvent:
+		w.coalesced.fileDrop = &e2
+		w.coalesced.fileDrag = nil
+	case FileDragEvent:
+		w.coalesced.fileDrag = &e2
 	case ViewEvent:
 		if !e2.Valid() && w.gpu != nil {
 			w.ctx.Lock()

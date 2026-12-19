@@ -5,6 +5,7 @@ package clipboard
 import (
 	"bytes"
 	"crypto/sha1"
+	"net/url"
 	"os/exec"
 	"strings"
 	"time"
@@ -57,6 +58,35 @@ func readText() string {
 		return string(b)
 	}
 	return string(run("xsel", "--clipboard", "--output"))
+}
+
+func readFiles() []string {
+	raw := run("wl-paste", "--no-newline", "--type", "text/uri-list")
+	if len(raw) == 0 {
+		raw = run("xclip", "-selection", "clipboard", "-t", "text/uri-list", "-o")
+	}
+	if len(raw) == 0 {
+		return nil
+	}
+	var out []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		u, err := url.Parse(line)
+		if err != nil || u.Scheme != "file" {
+			continue
+		}
+		if u.Host != "" && u.Host != "localhost" {
+			continue
+		}
+		if u.Path == "" {
+			continue
+		}
+		out = append(out, u.Path)
+	}
+	return out
 }
 
 // changeCount has no cheap native source here; a hash of the clipboard's

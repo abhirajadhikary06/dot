@@ -55,16 +55,16 @@ type paletteNote struct {
 }
 
 type paletteState struct {
-	on     bool
-	focus  bool // focus the box on the next frame
-	field  widget.Editor
-	list   widget.List
-	dimmer widget.Clickable
-	rows   []widget.Clickable
-	found  []paletteItem // what matches what's typed, best first
-	sel    int
-	notes  []paletteNote // read when it opens, let go when it closes
-	gen    int
+	on          bool
+	focus       bool // focus the box on the next frame
+	field       widget.Editor
+	list        widget.List
+	dimmer      widget.Clickable
+	rows        []widget.Clickable
+	found       []paletteItem // what matches what's typed, best first
+	sel         int
+	notes       []paletteNote // read when it opens, let go when it closes
+	gen         int
 	view        []paletteLine // what the list shows: headings and results
 	opened      time.Time     // when it opened, for the way it comes in
 	closing     bool          // visually collapsing back into a dot after closing
@@ -187,6 +187,7 @@ var paletteSettings = []paletteSetting{
 	{"Appearance", "Animations", "", "motion reduce movement"},
 	{"Appearance", "Background drawing", "", "art pen home artwork"},
 	{"Home", "Start with", "", "startup launch open last notebook"},
+	{"Home", "Home layout", "", "list view grid cards compact tiles cards"},
 	{"Home", "Notebook size", "", "cards previews thumbnails small large"},
 	{"Home", "Sort by", "", "order alphabetical a-z recent"},
 	{"Home", "File type labels", "", "pdf xournal badge"},
@@ -203,6 +204,7 @@ var paletteSettings = []paletteSetting{
 	{"Writing", "Draw and hold for shapes", "", "snap shape recognition"},
 	{"Writing", "Straight highlights", "", "highlighter snap"},
 	{"Writing", "Hand-drawn shapes", "", "sketch rough"},
+	{"Writing", "Default text style", "", "text font size bold italic typeface handwriting new"},
 	{"Writing", "Eraser removes", "", "eraser whole strokes partial"},
 	{"Writing", "Pen pointer", "", "cursor dot crosshair system mouse"},
 	{"Writing", "Keep buttons in view", "", "hide corners always show"},

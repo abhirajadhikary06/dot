@@ -15,7 +15,7 @@ static void gio_reapplyCursor(BOOL force); // dot patch
 @interface GioWindowDelegate : NSObject<NSWindowDelegate>
 @end
 
-@interface GioView : NSView <CALayerDelegate,NSTextInputClient>
+@interface GioView : NSView <CALayerDelegate,NSTextInputClient,NSDraggingDestination>
 @property uintptr_t handle;
 @property BOOL presentWithTrans;
 @end
@@ -100,6 +100,17 @@ static void handleMouse(GioView *view, NSEvent *event, int typ, CGFloat dx, CGFl
 	// Origin is in the lower left corner. Convert to upper left.
 	CGFloat height = view.bounds.size.height;
 	gio_onMouse(view.handle, (__bridge CFTypeRef)event, typ, event.buttonNumber, p.x, height - p.y, dx, dy, [event timestamp], [event modifierFlags]);
+}
+
+// dot patch: accept files dragged from Finder.
+static BOOL gio_dragHasFiles(id<NSDraggingInfo> sender) {
+	return [[sender draggingPasteboard] availableTypeFromArray:@[NSPasteboardTypeFileURL]] != nil;
+}
+
+static void gio_dragPoint(GioView *view, id<NSDraggingInfo> sender, CGFloat *x, CGFloat *y) {
+	NSPoint p = [view convertPoint:[sender draggingLocation] fromView:nil];
+	*x = p.x;
+	*y = view.bounds.size.height - p.y;
 }
 
 @implementation GioView
@@ -191,6 +202,52 @@ static void handleMouse(GioView *view, NSEvent *event, int typ, CGFloat dx, CGFl
 	CGFloat dx = -event.scrollingDeltaX;
 	CGFloat dy = -event.scrollingDeltaY;
 	handleMouse(self, event, MOUSE_SCROLL, dx, dy);
+}
+// dot patch: files dragged from Finder onto the window.
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
+	if (!gio_dragHasFiles(sender)) return NSDragOperationNone;
+	CGFloat x, y;
+	gio_dragPoint(self, sender, &x, &y);
+	gio_onFileDrag(self.handle, 1, x, y);
+	return NSDragOperationCopy;
+}
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender {
+	if (!gio_dragHasFiles(sender)) return NSDragOperationNone;
+	CGFloat x, y;
+	gio_dragPoint(self, sender, &x, &y);
+	gio_onFileDrag(self.handle, 1, x, y);
+	return NSDragOperationCopy;
+}
+- (void)draggingExited:(id<NSDraggingInfo>)sender {
+	gio_onFileDrag(self.handle, 0, 0, 0);
+}
+- (void)draggingEnded:(id<NSDraggingInfo>)sender {
+	gio_onFileDrag(self.handle, 0, 0, 0);
+}
+- (BOOL)prepareForDragOperation:(id<NSDraggingInfo>)sender {
+	return gio_dragHasFiles(sender);
+}
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
+	NSPasteboard *pb = [sender draggingPasteboard];
+	NSArray *urls = [pb readObjectsForClasses:@[[NSURL class]]
+		options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}];
+	NSMutableData *buf = [NSMutableData data];
+	for (NSURL *u in urls) {
+		if (!u.isFileURL) continue;
+		NSString *path = u.path;
+		if (path == nil) continue;
+		const char *s = path.fileSystemRepresentation;
+		if (s == NULL) continue;
+		[buf appendBytes:s length:strlen(s) + 1];
+	}
+	CGFloat x, y;
+	gio_dragPoint(self, sender, &x, &y);
+	if (buf.length > 0) {
+		gio_onFileDrop(self.handle, buf.mutableBytes, (int)buf.length, x, y);
+	} else {
+		gio_onFileDrag(self.handle, 0, 0, 0);
+	}
+	return YES;
 }
 - (void)keyDown:(NSEvent *)event {
 	NSString *keys = [event charactersIgnoringModifiers];
@@ -504,6 +561,7 @@ CFTypeRef gio_createView(int presentWithTrans) {
 		view.presentWithTrans = presentWithTrans ? YES : NO;
 		view.wantsLayer = YES;
 		view.layerContentsRedrawPolicy = NSViewLayerContentsRedrawDuringViewResize;
+		[view registerForDraggedTypes:@[NSPasteboardTypeFileURL]]; // dot patch
 
 		[[NSNotificationCenter defaultCenter] addObserver:view
 												 selector:@selector(applicationWillUnhide:)

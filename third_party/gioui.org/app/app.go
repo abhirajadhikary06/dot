@@ -68,6 +68,22 @@ type URLEvent struct {
 	URL *url.URL
 }
 
+// dot patch: FileDropEvent reports files dropped onto a window from the system file
+// manager (Finder, Explorer, ...), delivered through [Window.Event].
+type FileDropEvent struct {
+	// Files are the dropped file paths.
+	Files []string
+	// Position is where the drop happened, in window pixels.
+	Position image.Point
+}
+
+// dot patch: FileDragEvent reports files being dragged over a window. Active is false
+// when the drag leaves the window or finishes.
+type FileDragEvent struct {
+	Active   bool
+	Position image.Point
+}
+
 // ViewEvent provides handles to the underlying window objects for the
 // current display protocol.
 type ViewEvent interface {
@@ -168,8 +184,10 @@ func processGlobalEvent(evt event.Event) {
 	}
 }
 
-func (FrameEvent) ImplementsEvent() {}
-func (URLEvent) ImplementsEvent()   {}
+func (FrameEvent) ImplementsEvent()    {}
+func (URLEvent) ImplementsEvent()      {}
+func (FileDropEvent) ImplementsEvent() {}
+func (FileDragEvent) ImplementsEvent() {}
 
 func init() {
 	if extraArgs != "" {
