@@ -420,7 +420,7 @@ func (c *Canvas) drawInstrument(gtx layout.Context) {
 			l := hypot(d)
 			u := d.Mul(1 / l)
 			n := f32.Pt(-u.Y, u.X)
-			if leg[1] == v[1] {
+			if leg[1] == v[2] {
 				n = n.Mul(-1) // marks point into the triangle
 			}
 			for i := 0; float32(i)*mm <= l-8; i++ {
