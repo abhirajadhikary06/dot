@@ -181,3 +181,18 @@ func TestSetSquareEdges(t *testing.T) {
 		t.Fatalf("along the long side the line is at %.1f°, want 45°", deg)
 	}
 }
+
+func TestInstrumentCloseButton(t *testing.T) {
+	for _, kind := range []InstrumentKind{Ruler, SetSquare, Protractor} {
+		c, page, frame := instCanvas(t, kind)
+		c.SetTool(Pen)
+		pt := c.inst.toPage().Transform(kind.closeBtn())
+		stroke(c, page, frame, pointer.Mouse, pt, pt)
+		if c.Instrument() != NoInstrument {
+			t.Fatalf("%v: clicking the close button did not dismiss it", kind)
+		}
+		if len(page.Layers[0].Items) != 0 {
+			t.Fatalf("%v: clicking the close button drew on the page", kind)
+		}
+	}
+}
