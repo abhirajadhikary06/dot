@@ -107,6 +107,19 @@ func (k InstrumentKind) knob() f32.Point {
 	return f32.Point{}
 }
 
+// closeBtn is where the close (×) button is, in the instrument's coordinates.
+func (k InstrumentKind) closeBtn() f32.Point {
+	switch k {
+	case Ruler:
+		return f32.Pt(-rulerLen/2+22, 0)
+	case SetSquare:
+		return f32.Point{}
+	case Protractor:
+		return f32.Pt(-protRadius*0.28, -protRadius*0.22)
+	}
+	return f32.Point{}
+}
+
 // toPage and toLocal turn the instrument's coordinates into the page's
 // and back.
 func (in *instrument) toPage() f32.Affine2D {
@@ -232,6 +245,12 @@ func (c *Canvas) instPress(gtx layout.Context, e pointer.Event) bool {
 	}
 	local := in.toLocal().Transform(pt)
 	px := c.scale // screen px per pt
+	if hypot(local.Sub(in.kind.closeBtn()))*px <= float32(gtx.Dp(knobRadius+6)) {
+		c.inst = nil
+		c.follow = nil
+		c.gesture = gNone
+		return true
+	}
 	if hypot(local.Sub(in.kind.knob()))*px <= float32(gtx.Dp(knobRadius+6)) {
 		c.gesture, c.gPage = gInstRotate, in.page
 		c.instFrom, c.instAngle0 = angleOf(pt.Sub(in.at)), in.angle
@@ -293,7 +312,8 @@ func (c *Canvas) instCursor() (pointer.Cursor, bool) {
 	}
 	in := c.inst
 	local := in.toLocal().Transform(c.local(in.page, c.hover))
-	if hypot(local.Sub(in.kind.knob()))*c.scale <= c.instDp*(knobRadius+6) {
+	if hypot(local.Sub(in.kind.closeBtn()))*c.scale <= c.instDp*(knobRadius+6) ||
+		hypot(local.Sub(in.kind.knob()))*c.scale <= c.instDp*(knobRadius+6) {
 		return pointer.CursorPointer, true
 	}
 	if c.Tool == Pen || c.Tool == Highlighter {
@@ -327,8 +347,10 @@ func (c *Canvas) guided(p f32.Point) f32.Point {
 var (
 	instBody   = color.NRGBA{0xf3, 0xf5, 0xfa, 0xc8}
 	instEdge   = color.NRGBA{0x8a, 0x8f, 0xa3, 0xff}
-	instMark   = color.NRGBA{0x2a, 0x2d, 0x38, 0xff}
-	instBubble = color.NRGBA{0x22, 0x23, 0x29, 0xe8}
+	instMark     = color.NRGBA{0x2a, 0x2d, 0x38, 0xff}
+	instBubble   = color.NRGBA{0x22, 0x23, 0x29, 0xe8}
+	instClose    = color.NRGBA{0x3a, 0x3e, 0x4d, 0xe8}
+	instCloseHot = color.NRGBA{0xdc, 0x26, 0x26, 0xf2}
 )
 
 // drawInstrument draws the instrument out, over the pages, with the
@@ -456,6 +478,23 @@ func (c *Canvas) drawInstrument(gtx layout.Context) {
 		}
 	}
 	paint.FillShape(gtx.Ops, color.NRGBA{0xff, 0xff, 0xff, 0xff}, clip.Stroke{Path: arrow.End(), Width: px * 1.6}.Op())
+
+	// The close (×) button to put it away.
+	cc := m.Transform(in.kind.closeBtn())
+	closeCol := instClose
+	if c.hovering && c.instDp > 0 && hypot(in.toLocal().Transform(c.local(in.page, c.hover)).Sub(in.kind.closeBtn()))*c.scale <= c.instDp*(knobRadius+6) {
+		closeCol = instCloseHot
+	}
+	closeBox := image.Rect(int(cc.X-kr), int(cc.Y-kr), int(cc.X+kr), int(cc.Y+kr))
+	paint.FillShape(gtx.Ops, closeCol, clip.Ellipse(closeBox).Op(gtx.Ops))
+	cr := kr * 0.36
+	var cross clip.Path
+	cross.Begin(gtx.Ops)
+	cross.MoveTo(cc.Add(f32.Pt(-cr, -cr)))
+	cross.LineTo(cc.Add(f32.Pt(cr, cr)))
+	cross.MoveTo(cc.Add(f32.Pt(-cr, cr)))
+	cross.LineTo(cc.Add(f32.Pt(cr, -cr)))
+	paint.FillShape(gtx.Ops, color.NRGBA{0xff, 0xff, 0xff, 0xff}, clip.Stroke{Path: cross.End(), Width: px * 1.6}.Op())
 
 	// What it's measuring.
 	switch {
