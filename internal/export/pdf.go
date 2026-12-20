@@ -403,27 +403,41 @@ func (pw *pdfWriter) richOps(b *bytes.Buffer, e *document.RawElement, size float
 	faded := ink
 	faded.A = uint8(float32(ink.A) * 0.5)
 	for _, r := range lay.Runs {
-		bold, italic := boxBold || r.Bold, boxItalic || r.Italic
-		attr := canvas.FontAttr(fam, bold, italic)
+		rsize := r.Size
+		if rsize <= 0 {
+			rsize = size
+		}
+		attr := r.FontAttr(fam, boxBold, boxItalic)
+		rfam, rb, _ := canvas.ParseFont(attr)
 		res := fmt.Sprintf("F%d", fontIndex(attr))
-		rise := size * 0.9
-		if canvas.IsHandwriting(fam) {
-			if n, ok := pw.handFonts[handKey(fam, bold)]; ok {
-				res, rise = n, pw.metrics.baseline(attr, size)
+		rise := rsize * 0.9
+		if canvas.IsHandwriting(rfam) {
+			if n, ok := pw.handFonts[handKey(rfam, rb)]; ok {
+				res, rise = n, pw.metrics.baseline(attr, rsize)
 			}
 		}
 		col := ink
 		if r.Done {
 			col = faded
 		}
+		if r.Link != "" {
+			col = canvas.Accent
+			if r.Done {
+				col.A = uint8(float32(col.A) * 0.5)
+			}
+		}
 		b.WriteString("q\n")
 		if col.A < 255 {
 			alphaState(b, col.A, rs)
 		}
-		fmt.Fprintf(b, "BT %s rg /%s %s Tf 1 0 0 -1 %s %s Tm (%s) Tj ET\n", rgb(col), res, f(size), f(x+r.X), f(y+r.Y+rise), pdfString(r.Text))
-		if r.Done { // struck through
-			w := pw.metrics.Width(attr, size, r.Text)
-			fmt.Fprintf(b, "%s rg %s %s %s %s re f\n", rgb(col), f(x+r.X), f(y+r.Y+lay.LineH*0.52), f(w), f(max(1, size*0.07)))
+		fmt.Fprintf(b, "BT %s rg /%s %s Tf 1 0 0 -1 %s %s Tm (%s) Tj ET\n", rgb(col), res, f(rsize), f(x+r.X), f(y+r.Y+rise), pdfString(r.Text))
+		w := pw.metrics.Width(attr, rsize, r.Text)
+		rlineh := rsize * 1.15 * 1.08
+		if r.Done || r.Strike { // struck through
+			fmt.Fprintf(b, "%s rg %s %s %s %s re f\n", rgb(col), f(x+r.X), f(y+r.Y+rlineh*0.52), f(w), f(max(1, rsize*0.07)))
+		}
+		if r.Link != "" { // links are underlined
+			fmt.Fprintf(b, "%s rg %s %s %s %s re f\n", rgb(col), f(x+r.X), f(y+r.Y+rlineh*0.88), f(w), f(max(1, rsize*0.06)))
 		}
 		b.WriteString("Q\n")
 	}

@@ -255,9 +255,15 @@ type Canvas struct {
 	shiftSel  bool
 
 	// text
-	editor   widget.Editor
-	editing  *textEdit
-	editRect image.Rectangle
+	editor       widget.Editor
+	editing      *textEdit
+	editRect     image.Rectangle
+	editPointer  uint8     // pointer target for the rich text box being edited
+	slashPointer uint8     // pointer target for the "/" command menu
+	typedAt      time.Time // when typing last changed the box's text
+	// TypingIdleFor is how long after typing stops the text box's format
+	// bar stays away; 0 means the default (2 s).
+	TypingIdleFor time.Duration
 
 	skip    map[document.Item]bool
 	pfx     pageFX        // pages coming and going (pagefx.go)
@@ -886,6 +892,7 @@ func (c *Canvas) Layout(gtx layout.Context) layout.Dimensions {
 	c.cursor().Add(gtx.Ops)
 
 	c.layoutEditor(gtx)
+	c.wakeAfterTyping(gtx)
 
 	c.expireLasers(gtx)
 	c.evictRasters()
@@ -1182,6 +1189,12 @@ func (c *Canvas) handleEvents(gtx layout.Context) {
 			c.updateTransform(gtx)
 		case pointer.Press:
 			stats.Active(gtx.Now)
+			// A press inside the rich text box is the box's own pointer
+			// handling (caret placement and selection), not a click on the page.
+			if te := c.editing; te != nil && te.rich && te.cell == nil && !te.centered &&
+				image.Pt(int(e.Position.X), int(e.Position.Y)).In(c.editRect) {
+				continue
+			}
 			if c.editing != nil {
 				c.commitText()
 			}

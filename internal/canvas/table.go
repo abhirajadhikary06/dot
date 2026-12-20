@@ -4,6 +4,7 @@ import (
 	"encoding/xml"
 	"image/color"
 	"math"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/io/pointer"
@@ -252,6 +253,7 @@ func (c *Canvas) startCellEdit(ref tableRef, row, col int) {
 	te := &textEdit{page: ref.page, layer: ref.layer, size: t.Size, color: ink, family: "Sans", bold: t.Header && row == 0,
 		focus: true, rich: true, wrap: max(4, t.Cols[col]-2*document.TablePad),
 		pos: box.Min.Add(f32.Pt(document.TablePad, document.TablePad)), cell: &cellEdit{ref: ref, row: row, col: col}}
+	c.typedAt = time.Time{}
 	c.editor.SetText(t.Cells[row][col])
 	n := c.editor.Len()
 	c.editor.SetCaret(n, n)

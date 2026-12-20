@@ -3,6 +3,7 @@ package canvas
 import (
 	"image"
 	"image/color"
+	"math"
 	"strings"
 	"sync"
 	"unicode"
@@ -31,7 +32,19 @@ type RichRun struct {
 	X, Y         float32
 	Text         string
 	Bold, Italic bool
-	Done         bool // on a ticked task: drawn faded
+	Strike, Code bool
+	Link         string
+	Done         bool    // on a ticked task: drawn faded
+	Size         float32 // 0: the box's size; headings are bigger
+}
+
+// FontAttr is the run's font attribute: code in Mono, the rest in family,
+// with the box's and run's bold/italic.
+func (r RichRun) FontAttr(family string, boxBold, boxItalic bool) string {
+	if r.Code {
+		family = "Mono"
+	}
+	return FontAttr(family, boxBold || r.Bold, boxItalic || r.Italic)
 }
 
 // RichMark is a line's bullet or checkbox, in a Size square at X, Y.
@@ -49,37 +62,119 @@ type RichLayout struct {
 	LineH float32
 }
 
+// RichStop is where the caret sits for one source rune boundary, in pt
+// from the formatted box's corner.
+type RichStop struct {
+	X, Y  float32
+	Line  int  // index in RichEditLayout.Lines
+	Click bool // a visible text boundary a pointer can place the caret on
+}
+
+// RichLineBox is one laid-out line of a formatted box, in pt.
+type RichLineBox struct {
+	X0, Y, H float32
+}
+
+// RichRect is a rectangle in pt from the formatted box's corner.
+type RichRect struct {
+	MinX, MinY, MaxX, MaxY float32
+}
+
+// RichEditLayout is a formatted box's layout with what an editor needs to
+// draw its selection and caret through the hidden markers.
+type RichEditLayout struct {
+	RichLayout
+	Stops     []RichStop // one per source rune boundary
+	Lines     []RichLineBox
+	lineRange [][2]int // source rune range of each line
+}
+
 // LayoutRich lays out e, measuring with measure (a font attribute, size
 // and text give a width in pt).
 func LayoutRich(e *document.RawElement, measure func(fontAttr string, size float32, s string) float32) RichLayout {
-	size := e.Float("size")
+	out, _ := layoutRich(e.Text(), e.Attr("font"), e.Float("size"), e.Float(document.WrapAttr), measure, false)
+	return out
+}
+
+// LayoutRichEdit lays out formatted text for editing: the same visual
+// layout as LayoutRich, plus caret stops and lines mapped through the
+// hidden markers.
+func LayoutRichEdit(text, fontAttr string, size, wrap float32, measure func(fontAttr string, size float32, s string) float32) RichEditLayout {
+	_, ed := layoutRich(text, fontAttr, size, wrap, measure, true)
+	return ed
+}
+
+// lineStyle is a line's text size and whether it is bold: a # title and a
+// ## subtitle are bigger than the box's text, scaled from the Title and
+// Subtitle presets so a paragraph-sized box gets the preset sizes.
+func lineStyle(kind document.LineKind, size float32) (float32, bool) {
+	para := TextPresets[2].Size
+	if para <= 0 {
+		para = 14
+	}
+	switch kind {
+	case document.Heading1Line:
+		return size * TextPresets[0].Size / para, true
+	case document.Heading2Line:
+		return size * TextPresets[1].Size / para, false
+	}
+	return size, false
+}
+
+func layoutRich(text, fontAttr string, size, wrap float32, measure func(string, float32, string) float32, edit bool) (RichLayout, RichEditLayout) {
 	if size <= 0 {
 		size = 12
 	}
-	fam, boxBold, boxItalic := ParseFont(e.Attr("font"))
-	wrap := e.Float(document.WrapAttr)
+	fam, boxBold, boxItalic := ParseFont(fontAttr)
 	lh := size * 1.15 * 1.08 // the line height labels use, with a little air
 	indent := size * 1.35
 	var out RichLayout
+	var ed RichEditLayout
 	out.LineH = lh
+	if edit {
+		ed.Stops = make([]RichStop, len([]rune(text))+1)
+		for i := range ed.Stops {
+			ed.Stops[i].Line = -1
+		}
+	}
 	y := float32(0)
 	attr := func(b, i bool) string { return FontAttr(fam, boxBold || b, boxItalic || i) }
-	for _, line := range document.ParseRich(e.Text()) {
+	for _, line := range document.ParseRichPos(text) {
+		lsize, lbold := lineStyle(line.Kind, size)
+		llh := lsize * 1.15 * 1.08 // this line's height
 		x0 := float32(0)
-		if line.Kind != document.PlainLine {
+		switch line.Kind {
+		case document.BulletLine, document.TaskLine, document.TaskDoneLine:
 			out.Marks = append(out.Marks, RichMark{Kind: line.Kind, X: size * 0.1, Y: y + (lh-size*0.8)/2, Size: size * 0.8, Src: line.Src})
 			x0 = indent
 		}
 		done := line.Kind == document.TaskDoneLine
+		curLine := -1
+		if edit {
+			curLine = len(ed.Lines)
+			ed.Lines = append(ed.Lines, RichLineBox{X0: x0, Y: y, H: llh})
+			ed.lineRange = append(ed.lineRange, [2]int{line.Start, line.End})
+			for i := line.Start; i < line.Start+line.Prefix && i < len(ed.Stops); i++ {
+				ed.Stops[i] = RichStop{X: x0, Y: y, Line: curLine}
+			}
+			if tb := line.Start + line.Prefix; tb >= 0 && tb < len(ed.Stops) {
+				ed.Stops[tb] = RichStop{X: x0, Y: y, Line: curLine, Click: true}
+			}
+		}
 		// Words (with the space after each), in their spans' styles.
 		type word struct {
 			text         string
 			bold, italic bool
+			strike, code bool
+			link         string
+			rawStart     int
 		}
 		var words []word
 		for _, sp := range line.Spans {
+			off := sp.Start
 			for _, w := range splitKeepSpaces(sp.Text) {
-				words = append(words, word{w, sp.Bold, sp.Italic})
+				words = append(words, word{w, sp.Bold, sp.Italic, sp.Strike, sp.Code, sp.Link, off})
+				off += len([]rune(w))
 			}
 		}
 		x := x0
@@ -88,30 +183,60 @@ func LayoutRich(e *document.RawElement, measure func(fontAttr string, size float
 			if x > out.W {
 				out.W = x
 			}
-			y += lh
+			y += llh
 			x, cur = x0, nil
+			if edit {
+				curLine = len(ed.Lines)
+				ed.Lines = append(ed.Lines, RichLineBox{X0: x0, Y: y, H: llh})
+			}
 		}
 		for _, w := range words {
-			a := attr(w.bold, w.italic)
-			ww := measure(a, size, w.text)
-			if wrap > 0 && x > x0 && x+measure(a, size, strings.TrimRight(w.text, " ")) > wrap {
+			wb := w.bold || lbold // a # title is bold however it is written
+			a := attr(wb, w.italic)
+			if w.code {
+				a = FontAttr("Mono", boxBold || wb, boxItalic || w.italic)
+			}
+			ww := measure(a, lsize, w.text)
+			if wrap > 0 && x > x0 && x+measure(a, lsize, strings.TrimRight(w.text, " ")) > wrap {
 				newLine()
 				if strings.TrimSpace(w.text) == "" {
+					if edit {
+						wr := []rune(w.text)
+						for k := 1; k <= len(wr); k++ {
+							idx := w.rawStart + k
+							if idx >= 0 && idx < len(ed.Stops) && ed.Stops[idx].Line < 0 {
+								click := k == len(wr)
+								ed.Stops[idx] = RichStop{X: x0, Y: y, Line: curLine, Click: click}
+							}
+						}
+					}
 					continue // no space at the start of a wrapped line
 				}
 			}
-			if cur != nil && cur.Bold == w.bold && cur.Italic == w.italic {
+			if cur != nil && cur.Bold == wb && cur.Italic == w.italic && cur.Strike == w.strike && cur.Code == w.code && cur.Link == w.link {
 				cur.Text += w.text
 			} else {
-				out.Runs = append(out.Runs, RichRun{X: x, Y: y, Text: w.text, Bold: w.bold, Italic: w.italic, Done: done})
+				out.Runs = append(out.Runs, RichRun{X: x, Y: y, Text: w.text, Bold: wb, Italic: w.italic, Strike: w.strike, Code: w.code, Link: w.link, Done: done, Size: lsize})
 				cur = &out.Runs[len(out.Runs)-1]
+			}
+			if edit {
+				wr := []rune(w.text)
+				px := x
+				for k := 0; k <= len(wr); k++ {
+					if k > 0 {
+						px = x + measure(a, lsize, string(wr[:k]))
+					}
+					if idx := w.rawStart + k; idx >= 0 && idx < len(ed.Stops) {
+						ed.Stops[idx] = RichStop{X: px, Y: y, Line: curLine, Click: true}
+					}
+				}
 			}
 			x += ww
 		}
 		if x > out.W {
 			out.W = x
 		}
-		y += lh
+		y += llh
 	}
 	if wrap > 0 {
 		out.W = max(out.W, wrap)
@@ -119,6 +244,138 @@ func LayoutRich(e *document.RawElement, measure func(fontAttr string, size float
 	out.H = max(y, lh)
 	for i := range out.Runs { // runs end without their trailing space
 		out.Runs[i].Text = strings.TrimRight(out.Runs[i].Text, " ")
+	}
+	if edit {
+		// Boundaries inside hidden markers take the position of the visible
+		// text beside them.
+		for _, r := range ed.lineRange {
+			start, end := max(0, r[0]), min(r[1], len(ed.Stops)-1)
+			last := -1
+			for i := start; i <= end; i++ {
+				if ed.Stops[i].Line >= 0 {
+					last = i
+				} else if last >= 0 {
+					ed.Stops[i] = RichStop{X: ed.Stops[last].X, Y: ed.Stops[last].Y, Line: ed.Stops[last].Line}
+				}
+			}
+			next := -1
+			for i := end; i >= start; i-- {
+				if ed.Stops[i].Line >= 0 {
+					next = i
+				} else if next >= 0 {
+					ed.Stops[i] = RichStop{X: ed.Stops[next].X, Y: ed.Stops[next].Y, Line: ed.Stops[next].Line}
+				}
+			}
+		}
+		for i := range ed.Stops {
+			if ed.Stops[i].Line < 0 {
+				if i > 0 {
+					ed.Stops[i] = RichStop{X: ed.Stops[i-1].X, Y: ed.Stops[i-1].Y, Line: ed.Stops[i-1].Line}
+				} else {
+					ed.Stops[i] = RichStop{}
+				}
+			}
+		}
+		ed.RichLayout = out
+	}
+	return out, ed
+}
+
+// caretBox returns the caret's pt x and vertical span for source boundary i.
+func (l RichEditLayout) caretBox(i int) (x, y0, y1 float32, ok bool) {
+	if i < 0 || i >= len(l.Stops) {
+		return 0, 0, 0, false
+	}
+	s := l.Stops[i]
+	if s.Line < 0 || s.Line >= len(l.Lines) {
+		return s.X, s.Y, s.Y + 12, true
+	}
+	b := l.Lines[s.Line]
+	return s.X, b.Y + b.H*0.12, b.Y + b.H*0.88, true
+}
+
+// caretAt returns the source rune boundary nearest pt (in the box's pt
+// coordinates) for a pointer click.
+func (l RichEditLayout) caretAt(pt f32.Point) int {
+	if len(l.Stops) == 0 {
+		return 0
+	}
+	line := 0
+	if len(l.Lines) > 0 {
+		best := float32(math.MaxFloat32)
+		for i, b := range l.Lines {
+			d := float32(0)
+			switch {
+			case pt.Y < b.Y:
+				d = b.Y - pt.Y
+			case pt.Y > b.Y+b.H:
+				d = pt.Y - (b.Y + b.H)
+			}
+			if d < best {
+				best, line = d, i
+			}
+		}
+	}
+	best, idx := float32(math.MaxFloat32), -1
+	for i, s := range l.Stops {
+		if !s.Click || s.Line != line {
+			continue
+		}
+		d := abs32(s.X - pt.X)
+		if d < best {
+			best, idx = d, i
+		}
+	}
+	if idx >= 0 {
+		return idx
+	}
+	// Fallback for a line with no clickable stop: nearest stop overall.
+	for i, s := range l.Stops {
+		if s.Line < 0 {
+			continue
+		}
+		d := abs32(s.X-pt.X) + abs32(s.Y-pt.Y)
+		if d < best {
+			best, idx = d, i
+		}
+	}
+	if idx < 0 {
+		return 0
+	}
+	return idx
+}
+
+// selectionRects returns the highlighted boxes for source boundaries [a,b).
+func (l RichEditLayout) selectionRects(a, b int) []RichRect {
+	if a > b {
+		a, b = b, a
+	}
+	a, b = max(0, a), min(b, len(l.Stops)-1)
+	if a >= b || len(l.Lines) == 0 {
+		return nil
+	}
+	minX := make([]float32, len(l.Lines))
+	maxX := make([]float32, len(l.Lines))
+	for i := range minX {
+		minX[i], maxX[i] = float32(math.MaxFloat32), -float32(math.MaxFloat32)
+	}
+	for i := a; i <= b && i < len(l.Stops); i++ {
+		s := l.Stops[i]
+		if s.Line < 0 || s.Line >= len(l.Lines) {
+			continue
+		}
+		if s.X < minX[s.Line] {
+			minX[s.Line] = s.X
+		}
+		if s.X > maxX[s.Line] {
+			maxX[s.Line] = s.X
+		}
+	}
+	var out []RichRect
+	for i, b := range l.Lines {
+		if maxX[i] > minX[i] {
+			out = append(out, RichRect{minX[i], b.Y + b.H*0.08, maxX[i], b.Y + b.H*0.92})
+		}
 	}
 	return out
 }
@@ -184,27 +441,53 @@ func drawRich(ops *op.Ops, e *document.RawElement, sh *text.Shaper) {
 	}
 	lay := richLayout(e)
 	defer op.Affine(f32.AffineId().Offset(f32.Pt(e.Float("x"), e.Float("y")))).Push(ops).Pop()
-	fam, boxBold, boxItalic := ParseFont(e.Attr("font"))
-	ink := e.Color()
+	drawRichLayout(ops, lay, size, e.Attr("font"), e.Color(), sh)
+}
+
+// drawRichLayout draws a formatted box's runs in their styles, then its
+// bullets and checkboxes, with the box's corner at the ops origin.
+func drawRichLayout(ops *op.Ops, lay RichLayout, size float32, fontAttr string, ink color.NRGBA, sh *text.Shaper) {
+	if size <= 0 {
+		size = 12
+	}
+	fam, boxBold, boxItalic := ParseFont(fontAttr)
 	faded := ink
 	faded.A = uint8(float32(ink.A) * 0.5)
 	gtx := layout.Context{Ops: ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1},
 		Constraints: layout.Constraints{Max: image.Pt(1<<20, 1<<20)}}
 	for _, r := range lay.Runs {
+		rsize := r.Size
+		if rsize <= 0 {
+			rsize = size
+		}
+		rlineh := rsize * 1.15 * 1.08
 		col := ink
 		if r.Done {
 			col = faded
 		}
+		if r.Link != "" {
+			col = Accent
+			if r.Done {
+				col.A = uint8(float32(col.A) * 0.5)
+			}
+		}
+		fa := r.FontAttr(fam, boxBold, boxItalic)
+		rfam, rb, ri := ParseFont(fa)
 		m := op.Record(ops)
 		paint.ColorOp{Color: col}.Add(ops)
 		c := m.Stop()
 		at := op.Affine(f32.AffineId().Offset(f32.Pt(r.X, r.Y))).Push(ops)
-		widget.Label{LineHeightScale: 1.15}.Layout(gtx, sh, GioFont(fam, boxBold || r.Bold, boxItalic || r.Italic), unit.Sp(size), r.Text, c)
+		widget.Label{LineHeightScale: 1.15}.Layout(gtx, sh, GioFont(rfam, rb, ri), unit.Sp(rsize), r.Text, c)
 		at.Pop()
-		if r.Done { // a ticked task is struck through too
-			w := MeasureLine(FontAttr(fam, boxBold || r.Bold, boxItalic || r.Italic), size, r.Text)
-			ly := r.Y + lay.LineH*0.52
-			paint.FillShape(ops, faded, clip.Rect{Min: image.Pt(int(r.X), int(ly)), Max: image.Pt(int(r.X+w), int(ly+max(1, size*0.07)))}.Op())
+		if r.Done || r.Strike { // struck through
+			w := MeasureLine(fa, rsize, r.Text)
+			ly := r.Y + rlineh*0.52
+			paint.FillShape(ops, col, clip.Rect{Min: image.Pt(int(r.X), int(ly)), Max: image.Pt(int(r.X+w), int(ly+max(1, rsize*0.07)))}.Op())
+		}
+		if r.Link != "" { // links are underlined
+			w := MeasureLine(fa, rsize, r.Text)
+			ly := r.Y + rlineh*0.88
+			paint.FillShape(ops, col, clip.Rect{Min: image.Pt(int(r.X), int(ly)), Max: image.Pt(int(r.X+w), int(ly+max(1, rsize*0.06)))}.Op())
 		}
 	}
 	for _, mk := range lay.Marks {
@@ -379,21 +662,11 @@ func (c *Canvas) FormatText(kind string) bool {
 		if s == e {
 			return false
 		}
-		m := []rune("**")
-		if kind == "italic" {
-			m = []rune("*")
-		}
-		n := len(m)
-		sel := string(r[s:e])
-		var out []rune
-		if s >= n && e+n <= len(r) && string(r[s-n:s]) == string(m) && string(r[e:e+n]) == string(m) {
-			out = append(append(append([]rune{}, r[:s-n]...), r[s:e]...), r[e+n:]...) // unwrap
-			c.editor.SetText(string(out))
-			c.editor.SetCaret(s-n, e-n)
+		if out, ns, ne, ok := formatRichSelection(string(r), s, e, kind); ok {
+			c.editor.SetText(out)
+			c.editor.SetCaret(ns, ne)
 		} else {
-			out = append(append(append(append(append([]rune{}, r[:s]...), m...), []rune(sel)...), m...), r[e:]...)
-			c.editor.SetText(string(out))
-			c.editor.SetCaret(s+n, e+n)
+			return false
 		}
 	case "bullet", "task":
 		prefix := "- "
@@ -443,6 +716,273 @@ func (c *Canvas) FormatText(kind string) bool {
 	}
 	te.rich, te.focus = true, true
 	return true
+}
+
+// richChar is one visible rune of parsed rich text and its source offset.
+type richChar struct {
+	r   rune
+	old int
+	sp  document.RichSpan
+}
+
+// formatRichSelection applies bold or italic to the visible text selected
+// by [s,e) in text. If all of it already has the style it is removed;
+// mixed styles are normalized to all styled rather than wrapped in nested
+// markers. It returns the new text and selection range.
+func formatRichSelection(text string, s, e int, kind string) (string, int, int, bool) {
+	lines := document.ParseRichPos(text)
+	hasStyle := func(sp document.RichSpan) bool {
+		if kind == "italic" {
+			return sp.Italic
+		}
+		return sp.Bold
+	}
+	setStyle := func(sp document.RichSpan, on bool) document.RichSpan {
+		if kind == "italic" {
+			sp.Italic = on
+		} else {
+			sp.Bold = on
+		}
+		return sp
+	}
+	lineChars := make([][]richChar, len(lines))
+	allStyled, anyVisible := true, false
+	firstLine, firstOld := -1, -1
+	lastLine, lastOld := -1, -1
+	for li, ln := range lines {
+		for _, sp := range ln.Spans {
+			rs := []rune(sp.Text)
+			for k, ch := range rs {
+				old := sp.Start + k
+				rs := sp.RichSpan
+				lineChars[li] = append(lineChars[li], richChar{ch, old, rs})
+				if old < s || old >= e {
+					continue
+				}
+				if firstLine < 0 {
+					firstLine, firstOld = li, old
+				}
+				lastLine, lastOld = li, old
+				if unicode.IsSpace(ch) {
+					continue
+				}
+				anyVisible = true
+				if !hasStyle(rs) {
+					allStyled = false
+				}
+			}
+		}
+	}
+	if !anyVisible || firstLine < 0 {
+		return text, s, e, false
+	}
+	target := !allStyled
+
+	r := []rune(text)
+	type builtLine struct {
+		raw     string
+		changed bool
+		mapping map[int]int // old raw index -> offset in the rebuilt line
+	}
+	built := make([]builtLine, len(lines))
+	for li, ln := range lines {
+		raw := string(r[ln.Start:ln.End])
+		chars := lineChars[li]
+		changed := false
+		for _, ch := range chars {
+			if ch.old >= s && ch.old < e && !unicode.IsSpace(ch.r) && hasStyle(ch.sp) != target {
+				changed = true
+				break
+			}
+		}
+		if !changed {
+			built[li] = builtLine{raw: raw}
+			continue
+		}
+		// Apply the target style to every selected rune on this line.
+		for i := range chars {
+			if chars[i].old >= s && chars[i].old < e {
+				chars[i].sp = setStyle(chars[i].sp, target)
+			}
+		}
+		prefix := string(r[ln.Start : ln.Start+ln.Prefix])
+		var out []rune
+		mapping := map[int]int{}
+		for i := 0; i < len(chars); {
+			j := i + 1
+			for j < len(chars) && chars[j].sp.Link == chars[i].sp.Link {
+				j++
+			}
+			emitRichRun(&out, chars[i:j], mapping)
+			i = j
+		}
+		rawOut := prefix + string(out)
+		// Mapping offsets are relative to the content; add the prefix.
+		for old, off := range mapping {
+			mapping[old] = off + ln.Prefix
+		}
+		built[li] = builtLine{raw: rawOut, changed: true, mapping: mapping}
+	}
+
+	var outRunes []rune
+	lineStart := make([]int, len(lines))
+	for li, bl := range built {
+		lineStart[li] = len(outRunes)
+		outRunes = append(outRunes, []rune(bl.raw)...)
+		if li < len(lines)-1 {
+			outRunes = append(outRunes, '\n')
+		}
+	}
+	mapPos := func(li, old int) int {
+		if built[li].changed {
+			return lineStart[li] + built[li].mapping[old]
+		}
+		return lineStart[li] + old - lines[li].Start
+	}
+	ns := mapPos(firstLine, firstOld)
+	ne := mapPos(lastLine, lastOld) + 1
+	return string(outRunes), ns, ne, true
+}
+
+// sameRichStyle compares two spans' style (ignoring their text).
+func sameRichStyle(a, b document.RichSpan) bool {
+	return a.Bold == b.Bold && a.Italic == b.Italic && a.Strike == b.Strike && a.Code == b.Code && a.Link == b.Link
+}
+
+// emitRichRun writes a run of adjacent visible runes in canonical marker
+// form, keeping a link's label under one [label](url) wrapper even when
+// the label itself mixes emphasis. It records where each old raw rune
+// landed in out.
+func emitRichRun(out *[]rune, run []richChar, mapping map[int]int) {
+	if len(run) == 0 {
+		return
+	}
+	if link := run[0].sp.Link; link != "" {
+		*out = append(*out, '[')
+		for i := 0; i < len(run); {
+			j := i + 1
+			for j < len(run) && sameRichStyleIgnoringLink(run[i].sp, run[j].sp) {
+				j++
+			}
+			st := run[i].sp
+			st.Link = ""
+			emitRichStyled(out, run[i:j], st, mapping)
+			i = j
+		}
+		*out = append(*out, ']', '(')
+		*out = append(*out, []rune(link)...)
+		*out = append(*out, ')')
+		return
+	}
+	for i := 0; i < len(run); {
+		j := i + 1
+		for j < len(run) && sameRichStyle(run[i].sp, run[j].sp) {
+			j++
+		}
+		emitRichStyled(out, run[i:j], run[i].sp, mapping)
+		i = j
+	}
+}
+
+// sameRichStyleIgnoringLink compares two spans' styles except Link.
+func sameRichStyleIgnoringLink(a, b document.RichSpan) bool {
+	a.Link, b.Link = "", ""
+	return sameRichStyle(a, b)
+}
+
+// emitRichStyled writes a run with its emphasis and code markers. Leading
+// and trailing spaces stay outside emphasis markers (markers only open and
+// close around visible words), while code spans keep their own padding.
+func emitRichStyled(out *[]rune, run []richChar, st document.RichSpan, mapping map[int]int) {
+	if len(run) == 0 {
+		return
+	}
+	emph := st.Bold || st.Italic || st.Strike
+	if emph && !st.Code {
+		lead := 0
+		for lead < len(run) && unicode.IsSpace(run[lead].r) {
+			lead++
+		}
+		trail := len(run)
+		for trail > lead && unicode.IsSpace(run[trail-1].r) {
+			trail--
+		}
+		if lead > 0 || trail < len(run) {
+			plain := document.RichSpan{}
+			if lead > 0 {
+				emitRichWrapped(out, run[:lead], plain, mapping)
+			}
+			if trail > lead {
+				emitRichWrapped(out, run[lead:trail], st, mapping)
+			}
+			if trail < len(run) {
+				emitRichWrapped(out, run[trail:], plain, mapping)
+			}
+			return
+		}
+	}
+	emitRichWrapped(out, run, st, mapping)
+}
+
+func emitRichWrapped(out *[]rune, run []richChar, st document.RichSpan, mapping map[int]int) {
+	switch {
+	case st.Strike:
+		*out = append(*out, '~', '~')
+		st.Strike = false
+		emitRichWrapped(out, run, st, mapping)
+		*out = append(*out, '~', '~')
+	case st.Bold:
+		*out = append(*out, '*', '*')
+		st.Bold = false
+		emitRichWrapped(out, run, st, mapping)
+		*out = append(*out, '*', '*')
+	case st.Italic:
+		*out = append(*out, '*')
+		st.Italic = false
+		emitRichWrapped(out, run, st, mapping)
+		*out = append(*out, '*')
+	case st.Code:
+		var b strings.Builder
+		for _, c := range run {
+			b.WriteRune(c.r)
+		}
+		txt := b.String()
+		n := 1
+		longest := 0
+		cur := 0
+		for _, c := range txt {
+			if c == '`' {
+				cur++
+				longest = max(longest, cur)
+			} else {
+				cur = 0
+			}
+		}
+		n = max(1, longest+1)
+		pad := strings.HasPrefix(txt, "`") || strings.HasSuffix(txt, "`") ||
+			strings.HasPrefix(txt, " ") && strings.HasSuffix(txt, " ") && strings.TrimSpace(txt) != ""
+		for i := 0; i < n; i++ {
+			*out = append(*out, '`')
+		}
+		if pad {
+			*out = append(*out, ' ')
+		}
+		for _, c := range run {
+			mapping[c.old] = len(*out)
+			*out = append(*out, c.r)
+		}
+		if pad {
+			*out = append(*out, ' ')
+		}
+		for i := 0; i < n; i++ {
+			*out = append(*out, '`')
+		}
+	default:
+		for _, c := range run {
+			mapping[c.old] = len(*out)
+			*out = append(*out, c.r)
+		}
+	}
 }
 
 // richKind is a line's list marker kind and the text after it.

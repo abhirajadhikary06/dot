@@ -1185,6 +1185,21 @@ type textEdit struct {
 	wrap float32
 	// cell: typing in a table's cell (table.go).
 	cell *cellEdit
+	// live rich editing: layout cache, caret blink, and pointer selection.
+	layKey     string
+	lay        RichEditLayout
+	blinkAt    time.Time
+	blinkText  string
+	blinkCaret int
+	selecting  bool
+	anchor     int
+	clickAt    time.Time
+	clickPos   f32.Point
+	clicks     int
+	// slash: the "/" command menu in a rich box.
+	slashOn    bool
+	slashSel   int
+	slashRects []image.Rectangle // the menu's rows on screen, for pointer hits
 }
 
 func (c *Canvas) startText(page *document.Page, pt f32.Point) {
@@ -1194,6 +1209,7 @@ func (c *Canvas) startText(page *document.Page, pt f32.Point) {
 	}
 	te := &textEdit{page: page, size: c.TextSize, color: c.PenColor, layer: page.TopLayer(), focus: true,
 		family: c.TextFont, bold: c.TextBold, italic: c.TextItalic, rich: true}
+	c.typedAt = time.Time{}
 	for li := len(page.Layers) - 1; li >= 0 && te.old == nil; li-- {
 		l := page.Layers[li]
 		for i := len(l.Items) - 1; i >= 0; i-- {
@@ -1252,6 +1268,44 @@ func (c *Canvas) EditingRect() (image.Rectangle, bool) {
 	return c.editRect, true
 }
 
+// TypingActive reports whether typing changed the text in the box within
+// the last two seconds. Merely focusing or clicking into the box doesn't
+// count.
+func (c *Canvas) TypingActive() bool {
+	if c.editing == nil || c.typedAt.IsZero() {
+		return false
+	}
+	now := c.now
+	if now.IsZero() {
+		now = time.Now()
+	}
+	return now.Before(c.typedAt.Add(c.typingIdleFor()))
+}
+
+// typingIdle is the default: how long after the last typed change the
+// format bar stays away before coming back.
+const typingIdle = 2 * time.Second
+
+// typingIdleFor is the configured delay before the format bar comes back,
+// or the default when none is set.
+func (c *Canvas) typingIdleFor() time.Duration {
+	if c.TypingIdleFor > 0 {
+		return c.TypingIdleFor
+	}
+	return typingIdle
+}
+
+// wakeAfterTyping asks for a frame when typing has been idle long enough
+// for the format bar to come back.
+func (c *Canvas) wakeAfterTyping(gtx layout.Context) {
+	if c.editing == nil || c.typedAt.IsZero() {
+		return
+	}
+	if wait := c.typedAt.Add(c.typingIdleFor()); gtx.Now.Before(wait) {
+		gtx.Execute(op.InvalidateCmd{At: wait})
+	}
+}
+
 // SetTextStyle changes the font/style/size/colour for new text and for the
 // text being edited, keeping the keyboard focus in the text box.
 func (c *Canvas) SetTextStyle(family string, bold, italic bool, size float32, col color.NRGBA) {
@@ -1260,6 +1314,22 @@ func (c *Canvas) SetTextStyle(family string, bold, italic bool, size float32, co
 		te.family, te.bold, te.italic, te.size, te.color = family, bold, italic, size, col
 		te.focus = true
 	}
+}
+
+// TextPreset is a named text style for new and edited text: a title,
+// subtitle or paragraph.
+type TextPreset struct {
+	Name         string
+	Size         float32
+	Bold, Italic bool
+}
+
+// TextPresets are the default text-size and style presets offered in the
+// Text panel and Settings.
+var TextPresets = []TextPreset{
+	{Name: "Title", Size: 32, Bold: true},
+	{Name: "Subtitle", Size: 24},
+	{Name: "Paragraph", Size: 14},
 }
 
 // TextStyle is the style in effect: the edited text's, else the defaults.
@@ -1276,6 +1346,7 @@ func (c *Canvas) FinishText() { c.commitText() }
 func (c *Canvas) commitText() {
 	te := c.editing
 	c.editing = nil
+	c.typedAt = time.Time{}
 	if te == nil {
 		return
 	}
@@ -1408,10 +1479,15 @@ func (c *Canvas) layoutEditor(gtx layout.Context) {
 		w := int(te.wrap * c.scale)
 		gtx.Constraints.Min.X, gtx.Constraints.Max.X = w, w
 	}
-	ed := material.Editor(c.Theme, &c.editor, "Type here…")
-	if te.rich && c.editor.Len() == 0 {
-		ed.Hint = "Type here… **bold**, *italic*, - list, [ ] task"
+	if te.rich && !te.centered && te.cell == nil {
+		c.layoutRichEditor(gtx, te, at)
+		if te.focus {
+			gtx.Execute(key.FocusCmd{Tag: &c.editor})
+			te.focus = false
+		}
+		return
 	}
+	ed := material.Editor(c.Theme, &c.editor, editPlaceholder)
 	if te.centered {
 		ed.Editor.Alignment = text.Middle
 		ed.Hint = ""
@@ -1419,11 +1495,15 @@ func (c *Canvas) layoutEditor(gtx layout.Context) {
 	ed.Font = GioFont(te.family, te.bold, te.italic)
 	ed.TextSize = unit.Sp(te.size * c.scale / gtx.Metric.PxPerSp)
 	ed.Color = te.color
-	ed.HintColor = color.NRGBA{0x90, 0x90, 0x98, 0xff}
+	ed.HintColor = richHintColor
 	ed.SelectionColor = color.NRGBA{Accent.R, Accent.G, Accent.B, 0x60}
 	ed.LineHeightScale = 1.15
 	m := op.Record(gtx.Ops)
+	before := c.editor.Text()
 	dims := ed.Layout(gtx)
+	if c.editor.Text() != before { // typing in a plain or cell box
+		c.typedAt = gtx.Now
+	}
 	call := m.Stop()
 	if te.centered { // keep the growing text vertically centred in the shape
 		mid := c.toScreen(te.page, te.center)

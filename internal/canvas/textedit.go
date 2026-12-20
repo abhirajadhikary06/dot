@@ -1,0 +1,591 @@
+package canvas
+
+import (
+	"image"
+	"image/color"
+	"math"
+	"strings"
+	"time"
+	"unicode"
+
+	"gioui.org/f32"
+	"gioui.org/io/event"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
+	"gioui.org/text"
+	"gioui.org/unit"
+	"gioui.org/widget"
+
+	"dot/internal/document"
+)
+
+const (
+	editPlaceholder = "Type something…"
+	richSyntaxTip   = "Tip:  **bold**  *italic*  ~~strike~~  `code`  [link](url)  - list  [ ] task  # title  ## subtitle  / commands"
+)
+
+var richHintColor = color.NRGBA{0x90, 0x90, 0x98, 0xa8}
+
+// layoutRichEditor lays out, draws and handles pointer input for the
+// formatted text box being edited. The widget.Editor still supplies key,
+// IME and clipboard handling; its text is painted transparently and the
+// words are drawn richly underneath, with the markers hidden.
+func (c *Canvas) layoutRichEditor(gtx layout.Context, te *textEdit, at f32.Point) {
+	sh := Shaper()
+	fontAttr := FontAttr(te.family, te.bold, te.italic)
+
+	transparent := func() op.CallOp {
+		m := op.Record(gtx.Ops)
+		paint.ColorOp{Color: color.NRGBA{}}.Add(gtx.Ops)
+		return m.Stop()
+	}
+	noText, noSel := transparent(), transparent()
+	before := c.editor.Text()
+	c.richKeys(gtx)
+	_, prevSelEnd := c.editor.Selection()
+	c.editor.Alignment = text.Start
+	c.editor.LineHeightScale = 1.15
+	if te.wrap > 0 {
+		c.editor.WrapPolicy = text.WrapWords
+	}
+	if gtx.Constraints.Min.X < 1 {
+		gtx.Constraints.Min.X = 1
+	}
+	if h := int(math.Ceil(float64(te.size * 1.15 * 1.08 * c.scale))); gtx.Constraints.Min.Y < h {
+		gtx.Constraints.Min.Y = h
+	}
+	c.editor.Layout(gtx, sh, GioFont(te.family, te.bold, te.italic),
+		unit.Sp(te.size*c.scale/gtx.Metric.PxPerSp), noText, noSel)
+
+	txt := c.editor.Text()
+	if txt != before { // typing or editing the rich box's markdown
+		c.typedAt = gtx.Now
+	}
+	key := txt + "\x00" + fontAttr + "\x00" + document.FormatNum(te.size) + "\x00" + document.FormatNum(te.wrap)
+	if te.layKey != key {
+		te.lay = LayoutRichEdit(txt, fontAttr, te.size, te.wrap, MeasureLine)
+		te.layKey = key
+	}
+	lay := te.lay
+
+	dispW, dispH := lay.W, lay.H
+	if txt == "" {
+		pw, ph := measureText(fontAttr, te.size, editPlaceholder)
+		if pw > dispW {
+			dispW = pw
+		}
+		if ph > dispH {
+			dispH = ph
+		}
+	}
+	if dispH <= 0 {
+		dispH = lay.LineH
+	}
+	if dispW <= 0 {
+		dispW = 1
+	}
+	box := image.Rect(0, 0, int(math.Ceil(float64(dispW*c.scale))), int(math.Ceil(float64(dispH*c.scale))))
+	box = box.Inset(-gtx.Dp(4))
+	c.editRect = box.Add(image.Pt(int(at.X), int(at.Y)))
+
+	// Pointer: the rich box handles clicks and drags itself so the caret
+	// lands on the visible words, not the hidden markers.
+	c.richEditorPointer(gtx, te, at, lay, prevSelEnd)
+
+	selStart, selEnd := c.editor.Selection()
+	rawLen := len(lay.Stops) - 1
+	caret := max(0, min(selStart, rawLen))
+	c.updateSlash(te, selStart, selEnd)
+	if te.blinkAt.IsZero() || te.blinkText != txt || te.blinkCaret != caret {
+		te.blinkAt, te.blinkText, te.blinkCaret = gtx.Now, txt, caret
+	}
+	showCaret := false
+	if gtx.Focused(&c.editor) {
+		dt := gtx.Now.Sub(te.blinkAt)
+		if dt < 10*time.Second {
+			showCaret = dt%time.Second < time.Second/2
+			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(time.Second/2 - dt%(time.Second/2))})
+		} else {
+			showCaret = true
+		}
+	}
+
+	// Selection highlight, in screen px.
+	if selStart != selEnd {
+		a, b := selStart, selEnd
+		if a > b {
+			a, b = b, a
+		}
+		selCol := color.NRGBA{Accent.R, Accent.G, Accent.B, 0x60}
+		for _, r := range lay.selectionRects(a, b) {
+			rect := image.Rect(
+				int(math.Floor(float64(at.X+r.MinX*c.scale))),
+				int(math.Floor(float64(at.Y+r.MinY*c.scale))),
+				int(math.Ceil(float64(at.X+r.MaxX*c.scale))),
+				int(math.Ceil(float64(at.Y+r.MaxY*c.scale))),
+			)
+			paint.FillShape(gtx.Ops, selCol, clip.Rect(rect).Op())
+		}
+	}
+
+	// The rich words, bullets and checkboxes, then the placeholder if empty.
+	t := op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(c.scale, c.scale)).Offset(at)).Push(gtx.Ops)
+	drawRichLayout(gtx.Ops, lay.RichLayout, te.size, fontAttr, te.color, sh)
+	if txt == "" {
+		drawPtLabel(gtx.Ops, sh, fontAttr, te.size, editPlaceholder, richHintColor)
+	}
+	t.Pop()
+
+	// Caret, in screen px above the text.
+	if showCaret {
+		if x, y0, y1, ok := lay.caretBox(caret); ok {
+			cx := int(math.Round(float64(at.X + x*c.scale)))
+			top := int(math.Round(float64(at.Y + y0*c.scale)))
+			bot := int(math.Round(float64(at.Y + y1*c.scale)))
+			w := max(1, gtx.Dp(1))
+			paint.FillShape(gtx.Ops, te.color, clip.Rect{Min: image.Pt(cx, top), Max: image.Pt(cx+w, bot)}.Op())
+		}
+	}
+
+	// Focus outline around the box.
+	paint.FillShape(gtx.Ops, Accent, clip.Stroke{
+		Path:  clip.UniformRRect(c.editRect, gtx.Dp(3)).Path(gtx.Ops),
+		Width: 1,
+	}.Op())
+
+	// The syntax hints live in a small tip below the empty box instead of
+	// in the placeholder, so they vanish as soon as writing starts.
+	if txt == "" {
+		c.drawRichSyntaxTip(gtx, te, at, dispH)
+	}
+
+	// The "/" command menu, above the box's own decorations.
+	if te.slashOn {
+		c.drawSlashMenu(gtx, te, at, lay, caret)
+	}
+
+	// Topmost pointer area of the box (for the next frame's hit test).
+	area := clip.Rect(c.editRect).Push(gtx.Ops)
+	pointer.CursorText.Add(gtx.Ops)
+	event.Op(gtx.Ops, &c.editPointer)
+	area.Pop()
+}
+
+// richKeys handles the keys whose meaning changes because the markers are
+// hidden: Enter continues a bullet or task on the new line, and Backspace
+// removes a line's marker instead of a hidden character of it.
+func (c *Canvas) richKeys(gtx layout.Context) {
+	if c.ReadOnly {
+		return
+	}
+	// While the "/" menu is open, the arrows pick a command and Enter
+	// applies it, instead of moving the caret or starting a new line.
+	if te := c.editing; te != nil && te.slashOn {
+		for {
+			ev, ok := gtx.Event(
+				key.Filter{Focus: &c.editor, Name: key.NameUpArrow},
+				key.Filter{Focus: &c.editor, Name: key.NameDownArrow},
+				key.Filter{Focus: &c.editor, Name: key.NameEnter, Optional: key.ModShift},
+				key.Filter{Focus: &c.editor, Name: key.NameReturn, Optional: key.ModShift},
+			)
+			if !ok {
+				break
+			}
+			e, ok := ev.(key.Event)
+			if !ok || e.State != key.Press || !gtx.Focused(&c.editor) {
+				continue
+			}
+			switch e.Name {
+			case key.NameUpArrow:
+				te.slashSel = (te.slashSel + len(slashItems) - 1) % len(slashItems)
+			case key.NameDownArrow:
+				te.slashSel = (te.slashSel + 1) % len(slashItems)
+			default:
+				c.chooseSlash(te, te.slashSel)
+			}
+		}
+	}
+	for {
+		ev, ok := gtx.Event(
+			key.Filter{Focus: &c.editor, Name: key.NameEnter, Optional: key.ModShift},
+			key.Filter{Focus: &c.editor, Name: key.NameReturn, Optional: key.ModShift},
+		)
+		if !ok {
+			break
+		}
+		e, ok := ev.(key.Event)
+		if !ok || e.State != key.Press || !gtx.Focused(&c.editor) {
+			continue
+		}
+		c.richEnter()
+	}
+	for {
+		ev, ok := gtx.Event(key.Filter{Focus: &c.editor, Name: key.NameDeleteBackward})
+		if !ok {
+			break
+		}
+		e, ok := ev.(key.Event)
+		if !ok || e.State != key.Press || !gtx.Focused(&c.editor) {
+			continue
+		}
+		c.richBackspace()
+	}
+}
+
+// richEnter splits the line at the selection, giving a bullet or task line
+// the same kind of marker on the new line (a ticked task starts open).
+func (c *Canvas) richEnter() {
+	txt := c.editor.Text()
+	r := []rune(txt)
+	start, end := c.editor.Selection()
+	a, b := min(start, end), max(start, end)
+	a, b = max(0, min(a, len(r))), max(0, min(b, len(r)))
+	ls, le := lineBounds(txt, a)
+	marker, prefix, marked := document.ContinueMarker(string(r[ls:le]))
+	if marked && b <= ls+prefix { // caret inside or right before the hidden marker
+		a, b = ls+prefix, ls+prefix
+		c.editor.SetCaret(a, b)
+	}
+	ins := "\n"
+	if marked {
+		ins += marker
+	}
+	c.editor.Insert(ins)
+}
+
+// richBackspace removes a marked line's hidden marker as one step when the
+// caret is at the start of its text. On an empty item after another line it
+// also joins that line, taking the new empty marker away.
+func (c *Canvas) richBackspace() {
+	txt := c.editor.Text()
+	r := []rune(txt)
+	start, end := c.editor.Selection()
+	if start != end {
+		c.editor.Delete(-1)
+		return
+	}
+	pos := max(0, min(start, len(r)))
+	if pos == 0 {
+		c.editor.Delete(-1)
+		return
+	}
+	ls, le := lineBounds(txt, pos)
+	prefix := document.HiddenPrefix(string(r[ls:le]))
+	if prefix > 0 && pos == ls+prefix {
+		if strings.TrimSpace(string(r[ls+prefix:le])) == "" && ls > 0 {
+			c.editor.SetCaret(le, le)
+			c.editor.Delete(-(le - (ls - 1)))
+		} else {
+			c.editor.SetCaret(pos, pos)
+			c.editor.Delete(-prefix)
+		}
+		return
+	}
+	c.editor.Delete(-1)
+}
+
+// richEditorPointer maps pointer presses, drags and multi-clicks onto the
+// source text through the rich layout.
+func (c *Canvas) richEditorPointer(gtx layout.Context, te *textEdit, at f32.Point, lay RichEditLayout, selEnd int) {
+	local := func(p f32.Point) f32.Point {
+		return f32.Pt((p.X-at.X)/c.scale, (p.Y-at.Y)/c.scale)
+	}
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: &c.editPointer, Kinds: pointer.Press | pointer.Drag | pointer.Release | pointer.Cancel})
+		if !ok {
+			break
+		}
+		e, ok := ev.(pointer.Event)
+		if !ok {
+			continue
+		}
+		switch e.Kind {
+		case pointer.Press:
+			if te.slashOn { // a click on the "/" menu's rows is its own
+				p := image.Pt(int(e.Position.X), int(e.Position.Y))
+				onMenu := false
+				for _, r := range te.slashRects {
+					if p.In(r) {
+						onMenu = true
+						break
+					}
+				}
+				if onMenu {
+					break // skip caret placement; the menu handles the click
+				}
+			}
+			if e.Source == pointer.Mouse && e.Buttons&pointer.ButtonPrimary == 0 {
+				continue
+			}
+			idx := lay.caretAt(local(e.Position))
+			gtx.Execute(key.FocusCmd{Tag: &c.editor})
+			if !c.ReadOnly {
+				gtx.Execute(key.SoftKeyboardCmd{Show: true})
+			}
+			te.blinkAt, te.blinkText, te.blinkCaret = gtx.Now, c.editor.Text(), idx
+			if gtx.Now.Sub(te.clickAt) <= 500*time.Millisecond &&
+				math.Hypot(float64(e.Position.X-te.clickPos.X), float64(e.Position.Y-te.clickPos.Y)) <= float64(gtx.Dp(6)) {
+				te.clicks++
+			} else {
+				te.clicks = 1
+			}
+			te.clickAt, te.clickPos = gtx.Now, e.Position
+			if e.Modifiers.Contain(key.ModShift) {
+				c.editor.SetCaret(idx, selEnd)
+				te.anchor, te.selecting = selEnd, false
+				break
+			}
+			switch {
+			case te.clicks == 2:
+				a, b := wordBounds(c.editor.Text(), idx)
+				c.editor.SetCaret(b, a)
+				te.selecting = false
+			case te.clicks >= 3:
+				a, b := lineBounds(c.editor.Text(), idx)
+				c.editor.SetCaret(b, a)
+				te.selecting = false
+			default:
+				c.editor.SetCaret(idx, idx)
+				te.anchor, te.selecting = idx, true
+			}
+		case pointer.Drag:
+			if !te.selecting {
+				continue
+			}
+			idx := lay.caretAt(local(e.Position))
+			c.editor.SetCaret(idx, te.anchor)
+			te.blinkAt, te.blinkText, te.blinkCaret = gtx.Now, c.editor.Text(), idx
+		case pointer.Release, pointer.Cancel:
+			te.selecting = false
+		}
+	}
+}
+
+// drawRichSyntaxTip draws the small syntax onboarding tip below an empty
+// rich text box.
+func (c *Canvas) drawRichSyntaxTip(gtx layout.Context, te *textEdit, at f32.Point, dispH float32) {
+	tipPx := float32(gtx.Dp(11))
+	size := unit.Sp(tipPx / gtx.Metric.PxPerSp)
+	sh := Shaper()
+	font := GioFont("Sans", false, false)
+
+	cm := op.Record(gtx.Ops)
+	paint.ColorOp{Color: richHintColor}.Add(gtx.Ops)
+	col := cm.Stop()
+	lgtx := layout.Context{
+		Ops:         gtx.Ops,
+		Metric:      gtx.Metric,
+		Constraints: layout.Constraints{Max: image.Pt(1<<20, 1<<20)},
+	}
+	m := op.Record(gtx.Ops)
+	dims := widget.Label{LineHeightScale: 1}.Layout(lgtx, sh, font, size, richSyntaxTip, col)
+	call := m.Stop()
+
+	padX, padY := gtx.Dp(6), gtx.Dp(3)
+	w, h := dims.Size.X+2*padX, dims.Size.Y+2*padY
+	x := int(at.X)
+	y := int(at.Y + dispH*c.scale + float32(gtx.Dp(6)))
+	if x+w > c.view.X-gtx.Dp(4) {
+		x = max(gtx.Dp(4), c.view.X-w-gtx.Dp(4))
+	}
+	if y+h > c.view.Y-gtx.Dp(4) {
+		y = int(at.Y) - h - gtx.Dp(6)
+	}
+	y = max(gtx.Dp(4), y)
+	tipBg := color.NRGBA{0x00, 0x00, 0x00, 0x0a}
+	if document.IsDark(te.page.Background.Color) {
+		tipBg = color.NRGBA{0xff, 0xff, 0xff, 0x14}
+	}
+	off := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
+	paint.FillShape(gtx.Ops, tipBg, clip.UniformRRect(image.Rect(0, 0, w, h), gtx.Dp(5)).Op(gtx.Ops))
+	inner := op.Offset(image.Pt(padX, padY)).Push(gtx.Ops)
+	call.Add(gtx.Ops)
+	inner.Pop()
+	off.Pop()
+}
+
+// drawPtLabel draws a single line of text in pt units at the ops origin.
+func drawPtLabel(ops *op.Ops, sh *text.Shaper, fontAttr string, size float32, s string, col color.NRGBA) {
+	gtx := layout.Context{
+		Ops:         ops,
+		Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
+		Constraints: layout.Constraints{Max: image.Pt(1<<20, 1<<20)},
+	}
+	fam, b, i := ParseFont(fontAttr)
+	m := op.Record(ops)
+	paint.ColorOp{Color: col}.Add(ops)
+	c := m.Stop()
+	widget.Label{LineHeightScale: 1.15}.Layout(gtx, sh, GioFont(fam, b, i), unit.Sp(size), s, c)
+}
+
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '\'' || r == '’' || r == '_'
+}
+
+// wordBounds returns the rune range of the word at idx.
+func wordBounds(text string, idx int) (int, int) {
+	r := []rune(text)
+	idx = max(0, min(idx, len(r)))
+	if idx == len(r) || !isWordRune(r[idx]) {
+		if idx > 0 && isWordRune(r[idx-1]) {
+			idx--
+		} else {
+			return idx, idx
+		}
+	}
+	a, b := idx, idx+1
+	for a > 0 && isWordRune(r[a-1]) {
+		a--
+	}
+	for b < len(r) && isWordRune(r[b]) {
+		b++
+	}
+	return a, b
+}
+
+// lineBounds returns the rune range of the source line at idx.
+func lineBounds(text string, idx int) (int, int) {
+	r := []rune(text)
+	idx = max(0, min(idx, len(r)))
+	a, b := idx, idx
+	for a > 0 && r[a-1] != '\n' {
+		a--
+	}
+	for b < len(r) && r[b] != '\n' {
+		b++
+	}
+	return a, b
+}
+
+// slashItems and slashMarks: the "/" menu's commands and the marker each
+// one writes into the line, so a choice renders exactly like typing the
+// marker would (an empty marker gives a plain paragraph).
+var slashItems = []string{"Title  (#)", "Subtitle  (##)", "Paragraph", "Bullet list  (-)", "Checklist  ([ ])"}
+var slashMarks = []string{"# ", "## ", "", "- ", "[ ] "}
+
+// SlashOpen reports whether the "/" command menu is open in the text box.
+func (c *Canvas) SlashOpen() bool { return c.editing != nil && c.editing.slashOn }
+
+// CloseSlash closes the "/" command menu, keeping the text box open.
+func (c *Canvas) CloseSlash() {
+	if c.editing != nil {
+		c.editing.slashOn = false
+	}
+}
+
+// updateSlash opens the "/" menu when the caret is at the end of a line
+// holding only "/", and closes it as soon as that stops being true.
+func (c *Canvas) updateSlash(te *textEdit, start, end int) {
+	if !te.rich || c.ReadOnly || start != end {
+		te.slashOn = false
+		return
+	}
+	txt := c.editor.Text()
+	r := []rune(txt)
+	caret := max(0, min(start, len(r)))
+	ls, le := lineBounds(txt, caret)
+	if caret != le || le != ls+1 || r[ls] != '/' {
+		te.slashOn = false
+		return
+	}
+	if !te.slashOn {
+		te.slashOn, te.slashSel = true, 0
+	}
+}
+
+// chooseSlash applies menu item i to the "/" line, replacing the slash
+// with the command's marker.
+func (c *Canvas) chooseSlash(te *textEdit, i int) {
+	te.slashOn = false
+	if i < 0 || i >= len(slashMarks) {
+		return
+	}
+	txt := c.editor.Text()
+	r := []rune(txt)
+	start, end := c.editor.Selection()
+	if start != end {
+		return
+	}
+	caret := max(0, min(start, len(r)))
+	ls, le := lineBounds(txt, caret)
+	if caret != le || le != ls+1 || r[ls] != '/' {
+		return // the line changed; there is no slash to replace
+	}
+	c.editor.SetCaret(le, ls)
+	c.editor.Insert(slashMarks[i])
+}
+
+// drawSlashMenu draws the "/" command menu under the caret and takes its
+// pointer input. The rows are kept in screen coordinates for hit tests.
+func (c *Canvas) drawSlashMenu(gtx layout.Context, te *textEdit, at f32.Point, lay RichEditLayout, caret int) {
+	// A click on a row chooses it; a click anywhere else dismisses the menu.
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: &c.slashPointer, Kinds: pointer.Press})
+		if !ok {
+			break
+		}
+		e, ok := ev.(pointer.Event)
+		if !ok {
+			continue
+		}
+		p := image.Pt(int(e.Position.X), int(e.Position.Y))
+		chosen := -1
+		for i, r := range te.slashRects {
+			if p.In(r) {
+				chosen = i
+				break
+			}
+		}
+		if chosen >= 0 {
+			c.chooseSlash(te, chosen)
+		} else {
+			te.slashOn = false
+		}
+	}
+	if !te.slashOn {
+		return
+	}
+	x, _, y1, ok := lay.caretBox(caret)
+	if !ok {
+		te.slashOn = false
+		return
+	}
+	pad, rowH, w := gtx.Dp(4), gtx.Dp(30), gtx.Dp(210)
+	h := pad*2 + rowH*len(slashItems)
+	mx := max(gtx.Dp(4), min(int(at.X+x*c.scale), c.view.X-w-gtx.Dp(4)))
+	my := max(gtx.Dp(4), min(int(at.Y+y1*c.scale)+gtx.Dp(6), c.view.Y-h-gtx.Dp(4)))
+	menu := image.Rect(mx, my, mx+w, my+h)
+	dark := document.IsDark(te.page.Background.Color)
+	bg, fg := color.NRGBA{0xff, 0xff, 0xff, 0xf2}, color.NRGBA{0x20, 0x20, 0x26, 0xff}
+	if dark {
+		bg, fg = color.NRGBA{0x28, 0x28, 0x30, 0xf2}, color.NRGBA{0xf0, 0xf0, 0xf4, 0xff}
+	}
+	paint.FillShape(gtx.Ops, bg, clip.UniformRRect(menu, gtx.Dp(8)).Op(gtx.Ops))
+	sh := Shaper()
+	te.slashRects = te.slashRects[:0]
+	for i, label := range slashItems {
+		r := image.Rect(mx+pad, my+pad+i*rowH, mx+w-pad, my+pad+(i+1)*rowH)
+		te.slashRects = append(te.slashRects, r)
+		col := fg
+		if i == te.slashSel {
+			paint.FillShape(gtx.Ops, Accent, clip.UniformRRect(r, gtx.Dp(6)).Op(gtx.Ops))
+			col = color.NRGBA{0xff, 0xff, 0xff, 0xff}
+		}
+		cm := op.Record(gtx.Ops)
+		paint.ColorOp{Color: col}.Add(gtx.Ops)
+		call := cm.Stop()
+		lgtx := layout.Context{Ops: gtx.Ops, Metric: gtx.Metric, Constraints: layout.Constraints{Max: r.Size()}}
+		off := op.Offset(r.Min.Add(image.Pt(gtx.Dp(8), (rowH-gtx.Dp(20))/2))).Push(gtx.Ops)
+		widget.Label{LineHeightScale: 1, MaxLines: 1}.Layout(lgtx, sh, GioFont("Sans", i < 2, false), unit.Sp(14), label, call)
+		off.Pop()
+	}
+	// The menu takes its own pointer area, so rows outside the text box
+	// can be clicked too.
+	area := clip.Rect(menu).Push(gtx.Ops)
+	event.Op(gtx.Ops, &c.slashPointer)
+	area.Pop()
+}

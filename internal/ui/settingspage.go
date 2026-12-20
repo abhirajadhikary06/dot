@@ -43,6 +43,7 @@ type settingsState struct {
 	themeOpen                               bool
 	themeList                               widget.List
 	saves                                   [len(autosaves)]widget.Clickable
+	typingDelay                             [len(typingHideDelays)]widget.Clickable
 	motion, badges, hint, updates           widget.Bool
 	folder, reveal, page                    widget.Clickable
 	account, picture                        widget.Clickable
@@ -53,11 +54,12 @@ type settingsState struct {
 	homeGrid, homeList                      widget.Clickable
 	styleFonts                              []widget.Clickable
 	styleSizes                              [6]widget.Clickable
+	stylePresets                            [3]widget.Clickable
 	styleBold, styleItalic                  widget.Clickable
 	eraseWhole, erasePrecise                widget.Clickable
 	penDot, penCross                        widget.Clickable
 	art, labels, askTrash, keepButtons      widget.Bool
-	liquid                                  widget.Bool
+	liquid, typingHide                      widget.Bool
 	backup, clearRecent                     widget.Clickable
 	backing                                 bool      // a backup is being made
 	library                                 string    // "15 files, 120 MB. "
@@ -88,6 +90,10 @@ func (a *App) penPrefs() penPrefs {
 
 // autosaves are the choices of how often a notebook is saved, in seconds.
 var autosaves = [...]int{10, 20, 60}
+
+// typingHideDelays are the choices of how long after typing stops the
+// text box's format bar stays away, in seconds.
+var typingHideDelays = [...]float32{0.5, 1, 2, 3}
 
 // autosaveEvery is how often an open notebook saves itself.
 func (a *App) autosaveEvery() time.Duration {
@@ -156,6 +162,13 @@ func (a *App) settingsClicks(gtx C) {
 			keep()
 		}
 	}
+	for i := range s.typingDelay {
+		if s.typingDelay[i].Clicked(gtx) {
+			a.cfg.TypingHideDelay = typingHideDelays[i]
+			keep()
+			a.applySettings()
+		}
+	}
 	for i := range s.accents {
 		if s.accents[i].Clicked(gtx) {
 			accentName = accents[i].name
@@ -194,6 +207,12 @@ func (a *App) settingsClicks(gtx C) {
 	for i := range s.styleFonts {
 		if i < len(canvas.FontFamilies) && s.styleFonts[i].Clicked(gtx) {
 			fam, styleChanged = canvas.FontFamilies[i], true
+		}
+	}
+	for i := range s.stylePresets {
+		if s.stylePresets[i].Clicked(gtx) && i < len(canvas.TextPresets) {
+			p := canvas.TextPresets[i]
+			bold, italic, size, styleChanged = p.Bold, p.Italic, p.Size, true
 		}
 	}
 	for i := range s.styleSizes {
@@ -247,7 +266,8 @@ func (a *App) settingsClicks(gtx C) {
 		w   *widget.Bool
 		off *bool
 	}{{&s.motion, &motionOff}, {&s.badges, &a.cfg.NoBadgePops}, {&s.hint, &a.cfg.NoFocusHint}, {&s.updates, &a.cfg.NoUpdateCheck},
-		{&s.art, &a.cfg.NoPenArt}, {&s.labels, &a.cfg.NoFileLabels}, {&s.askTrash, &a.cfg.NoTrashAsk}, {&s.liquid, &a.cfg.PlainToolbar}} {
+		{&s.art, &a.cfg.NoPenArt}, {&s.labels, &a.cfg.NoFileLabels}, {&s.askTrash, &a.cfg.NoTrashAsk}, {&s.liquid, &a.cfg.PlainToolbar},
+		{&s.typingHide, &a.cfg.NoTypingHide}} {
 		if b.w.Update(gtx) {
 			*b.off = !b.w.Value
 			keep()
@@ -385,6 +405,10 @@ func (a *App) settingsView(gtx C) D {
 		}
 		saves = append(saves, segment{&s.saves[i], label, a.autosaveEvery() == time.Duration(sec)*time.Second})
 	}
+	var delays []segment
+	for i, d := range typingHideDelays {
+		delays = append(delays, segment{&s.typingDelay[i], fmt.Sprintf("%g s", d), a.typingHideDelay() == time.Duration(d*float32(time.Second))})
+	}
 	who, whoLabel, whoGlyph := "Sign in to join the leaderboard and keep your progress.", "Sign in", gAccount
 	if u, in := account.Current(); in {
 		who, whoLabel, whoGlyph = "Signed in as "+displayName(u.User)+".", "Sign out", gSignOut
@@ -428,6 +452,14 @@ func (a *App) settingsView(gtx C) D {
 				return a.fontChip(gtx, &s.styleFonts[i], f, canvas.GioFont(f, false, false), f == fam)
 			})
 		}
+		var presets []layout.Widget
+		for i, p := range canvas.TextPresets {
+			i, p := i, p
+			presets = append(presets, func(gtx C) D {
+				return a.chip(gtx, &s.stylePresets[i], p.Name,
+					a.cv.TextBold == p.Bold && a.cv.TextItalic == p.Italic && a.cv.TextSize == p.Size)
+			})
+		}
 		styles := []layout.Widget{
 			func(gtx C) D {
 				return a.fontChip(gtx, &s.styleBold, "B", canvas.GioFont(fam, true, false), a.cv.TextBold)
@@ -443,6 +475,7 @@ func (a *App) settingsView(gtx C) D {
 			})
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return flow(gtx, presets...) }),
 			layout.Rigid(func(gtx C) D { return flow(gtx, fonts...) }),
 			layout.Rigid(func(gtx C) D { return flow(gtx, styles...) }),
 		)
@@ -506,6 +539,8 @@ func (a *App) settingsView(gtx C) D {
 		{"Straight highlights", "The highlighter follows the line of words.", on(&a.hlSnapB, "Straight highlights")},
 		{"Hand-drawn shapes", "New shapes look sketched.", on(&a.sketchB, "Hand-drawn shapes")},
 		{"Default text style", "Font, size, bold and italic for new text.", defaultText},
+		{"Hide controls while typing", "A text box's format bar steps aside while you type, and comes back after you stop.", on(&s.typingHide, "Hide controls while typing")},
+		{"Format bar delay", "How long after you stop typing the format bar comes back. ⌘. brings it back at once.", pick(delays...)},
 		{"Eraser removes", "", pick(segment{&s.eraseWhole, "Whole strokes", a.cv.EraserMode == canvas.EraseStroke}, segment{&s.erasePrecise, "Only what it touches", a.cv.EraserMode == canvas.ErasePartial})},
 		{"Pen pointer", "What the pen and highlighter show.", pick(segment{&s.penDot, "Dot", !a.cv.PenCrosshair}, segment{&s.penCross, "System cursor", a.cv.PenCrosshair})},
 		{"Keep buttons in view", "Undo, pages and the rest don't hide in the corners.", on(&s.keepButtons, "Keep buttons in view")},

@@ -10,8 +10,10 @@ import (
 // write them in chat apps and markdown:
 //
 //	**bold**   *italic*   ***both***
+//	~~strikethrough~~   `inline code`   [text](url)
 //	- a bullet      (or "* " or "• ")
 //	[ ] a task      [x] a task done
+//	# a title       ## a subtitle
 //
 // Stored as plain text, so Xournal++ (and older dot!) show the words with
 // their markers and nothing is lost. A text box with WrapAttr wraps its
@@ -34,12 +36,16 @@ const (
 	BulletLine
 	TaskLine     // [ ]
 	TaskDoneLine // [x]
+	Heading1Line // #
+	Heading2Line // ##
 )
 
 // RichSpan is a run of text in one style.
 type RichSpan struct {
 	Text         string
 	Bold, Italic bool
+	Strike, Code bool
+	Link         string
 }
 
 // RichLine is one line as written (before wrapping): its kind, its text
@@ -48,6 +54,24 @@ type RichLine struct {
 	Kind  LineKind
 	Spans []RichSpan
 	Src   int
+}
+
+// RichSpanPos is a RichSpan and the rune offsets [Start, End) of its
+// text in the whole source text.
+type RichSpanPos struct {
+	RichSpan
+	Start, End int
+}
+
+// RichLinePos is a RichLine with its span offsets: Start and End are the
+// line's rune range (without the newline), Prefix is the rune length of
+// its bullet/task marker, and Src is the source line index.
+type RichLinePos struct {
+	Kind       LineKind
+	Src        int
+	Start, End int
+	Prefix     int
+	Spans      []RichSpanPos
 }
 
 // ParseRich reads formatted text into lines.
@@ -60,96 +84,340 @@ func ParseRich(text string) []RichLine {
 	return out
 }
 
+// ParseRichPos reads formatted text like ParseRich, keeping the rune
+// offsets of each line and span so an editor can map carets through the
+// hidden markers.
+func ParseRichPos(text string) []RichLinePos {
+	var out []RichLinePos
+	base := 0
+	for i, line := range strings.Split(text, "\n") {
+		r := []rune(line)
+		kind, rest, prefix := lineKindPrefix(line)
+		spans := parseSpansPos(rest)
+		for j := range spans {
+			spans[j].Start += base + prefix
+			spans[j].End += base + prefix
+		}
+		out = append(out, RichLinePos{
+			Kind:   kind,
+			Src:    i,
+			Start:  base,
+			End:    base + len(r),
+			Prefix: prefix,
+			Spans:  spans,
+		})
+		base += len(r) + 1 // the newline
+	}
+	return out
+}
+
+// ContinueMarker reports the marker a new line inherits when Enter is
+// pressed on line: bullets continue as bullets, and tasks (ticked or not)
+// start a new open task. prefix is the rune length of line's own marker.
+func ContinueMarker(line string) (marker string, prefix int, ok bool) {
+	kind, _, n := lineKindPrefix(line)
+	switch kind {
+	case BulletLine:
+		return "- ", n, true
+	case TaskLine, TaskDoneLine:
+		return "[ ] ", n, true
+	}
+	return "", 0, false
+}
+
+// HiddenPrefix is the rune length of the marker a line starts with that
+// the rich layout hides (a bullet, task or heading marker), or 0 for a
+// plain line. An editor uses it to remove a whole marker in one step.
+func HiddenPrefix(line string) int {
+	_, _, n := lineKindPrefix(line)
+	return n
+}
+
 // lineKind is a line's kind and the text after its marker.
 func lineKind(line string) (LineKind, string) {
+	kind, rest, _ := lineKindPrefix(line)
+	return kind, rest
+}
+
+// lineKindPrefix is lineKind and the rune length of the marker it took off.
+func lineKindPrefix(line string) (LineKind, string, int) {
 	for _, m := range []struct {
 		prefix string
 		kind   LineKind
-	}{{"[ ] ", TaskLine}, {"[x] ", TaskDoneLine}, {"[X] ", TaskDoneLine}, {"- ", BulletLine}, {"* ", BulletLine}, {"• ", BulletLine}} {
+	}{{"## ", Heading2Line}, {"# ", Heading1Line}, {"[ ] ", TaskLine}, {"[x] ", TaskDoneLine}, {"[X] ", TaskDoneLine}, {"- ", BulletLine}, {"* ", BulletLine}, {"• ", BulletLine}} {
 		if strings.HasPrefix(line, m.prefix) {
-			return m.kind, line[len(m.prefix):]
+			return m.kind, line[len(m.prefix):], len([]rune(m.prefix))
 		}
 	}
 	if line == "[ ]" {
-		return TaskLine, ""
+		return TaskLine, "", 3
 	}
 	if line == "[x]" || line == "[X]" {
-		return TaskDoneLine, ""
+		return TaskDoneLine, "", 3
 	}
-	return PlainLine, line
+	return PlainLine, line, 0
 }
 
 // parseSpans splits a line at its * and ** markers. A marker opens only
 // at the start of a word and closes only at the end of one, so 2*3*4 and
 // a lone * stay as they are.
 func parseSpans(s string) []RichSpan {
+	pos := parseSpansPos(s)
+	if len(pos) == 0 {
+		return nil
+	}
+	out := make([]RichSpan, len(pos))
+	for i, p := range pos {
+		out[i] = p.RichSpan
+	}
+	return out
+}
+
+// parseSpansPos is parseSpans recording the rune offsets of each span in s.
+func parseSpansPos(s string) []RichSpanPos {
 	r := []rune(s)
-	var out []RichSpan
+	var out []RichSpanPos
+	parseRange(r, 0, len(r), richState{}, "", &out)
+	return out
+}
+
+// richState is the inline style open at a point while parsing.
+type richState struct {
+	bold, italic, strike bool
+}
+
+// parseRange parses r[start:end] into spans, appending them to out. link is
+// non-empty when the range is a link's label.
+func parseRange(r []rune, start, end int, st richState, link string, out *[]RichSpanPos) {
 	var cur strings.Builder
-	bold, italic := false, false
-	flush := func() {
+	curStart := start
+	flush := func(at int) {
 		if cur.Len() > 0 {
-			out = append(out, RichSpan{Text: cur.String(), Bold: bold, Italic: italic})
+			*out = append(*out, RichSpanPos{
+				RichSpan: RichSpan{Text: cur.String(), Bold: st.bold, Italic: st.italic, Strike: st.strike, Link: link},
+				Start:    curStart, End: at,
+			})
 			cur.Reset()
 		}
 	}
-	wordChar := func(i int) bool { return i >= 0 && i < len(r) && !unicode.IsSpace(r[i]) && r[i] != '*' }
-	isMark := func(i, n int) bool { // n stars at i, not part of a longer run
-		if i+n > len(r) {
-			return false
+	write := func(i int) {
+		if cur.Len() == 0 {
+			curStart = i
 		}
-		for k := 0; k < n; k++ {
-			if r[i+k] != '*' {
-				return false
-			}
-		}
-		return (i+n >= len(r) || r[i+n] != '*') && (i == 0 || r[i-1] != '*')
+		cur.WriteRune(r[i])
 	}
-	opens := func(i, n int) bool { // at the start of a word, with a closing one later
-		if !isMark(i, n) || !wordChar(i+n) || (i > 0 && wordChar(i-1)) {
+	wordChar := func(i int) bool { // a letter or digit, as in 2*3*4 and x*y*z
+		if i < start || i >= end {
 			return false
 		}
-		for j := i + n + 1; j+n <= len(r); j++ {
-			if isMark(j, n) && wordChar(j-1) && !wordChar(j+n) {
-				return true
+		c := r[i]
+		return unicode.IsLetter(c) || unicode.IsDigit(c) || unicode.IsMark(c)
+	}
+	runLen := func(i int, c rune) int {
+		n := 0
+		for i+n < end && r[i+n] == c {
+			n++
+		}
+		return n
+	}
+	// canOpen reports whether n markers at pos may open emphasis: after a
+	// word boundary and before a non-space (punctuation and markers are fine).
+	canOpen := func(pos, n int) bool {
+		if pos < start || pos+n >= end || wordChar(pos-1) || unicode.IsSpace(r[pos+n]) {
+			return false
+		}
+		return true
+	}
+	// hasClose reports whether a run of at least n c markers that can close
+	// follows the opening markers at pos.
+	hasClose := func(pos, n int, c rune) bool {
+		j := pos + n
+		for j < end && r[j] == c { // the rest of this marker run isn't content
+			j++
+		}
+		for j < end {
+			if r[j] == c {
+				run := runLen(j, c)
+				if run >= n && j > start && !unicode.IsSpace(r[j-1]) {
+					return true
+				}
+				j += run
+				continue
 			}
+			j++
 		}
 		return false
 	}
-	closes := func(i, n int) bool { return isMark(i, n) && wordChar(i-1) && !wordChar(i+n) }
-	for i := 0; i < len(r); {
-		switch {
-		case !bold && !italic && opens(i, 3):
-			flush()
-			bold, italic = true, true
-			i += 3
-		case bold && italic && closes(i, 3):
-			flush()
-			bold, italic = false, false
-			i += 3
-		case !bold && opens(i, 2):
-			flush()
-			bold = true
-			i += 2
-		case bold && closes(i, 2):
-			flush()
-			bold = false
-			i += 2
-		case !italic && opens(i, 1):
-			flush()
-			italic = true
+	canClose := func(pos int) bool {
+		return pos > start && !unicode.IsSpace(r[pos-1])
+	}
+
+	for i := start; i < end; {
+		switch r[i] {
+		case '`':
+			n := runLen(i, '`')
+			close := -1
+			for j := i + n; j < end; {
+				if r[j] == '`' {
+					run := runLen(j, '`')
+					if run == n {
+						close = j
+						break
+					}
+					j += run
+					continue
+				}
+				j++
+			}
+			if close >= 0 {
+				cs, ce := i+n, close
+				if ce-cs >= 2 && r[cs] == ' ' && r[ce-1] == ' ' && !allSpace(r[cs:ce]) {
+					cs, ce = cs+1, ce-1 // CommonMark's padding spaces
+				}
+				if ce > cs {
+					flush(i)
+					*out = append(*out, RichSpanPos{
+						RichSpan: RichSpan{Text: string(r[cs:ce]), Bold: st.bold, Italic: st.italic, Strike: st.strike, Code: true, Link: link},
+						Start:    cs, End: ce,
+					})
+					i = close + n
+					continue
+				}
+			}
+			for k := 0; k < n; k++ {
+				write(i + k)
+			}
+			i += n
+		case '[':
+			if link == "" {
+				if labelEnd, url, close, ok := linkAt(r, i, end); ok && strings.TrimSpace(string(r[i+1:labelEnd])) != "" {
+					var temp []RichSpanPos
+					parseRange(r, i+1, labelEnd, st, url, &temp)
+					if len(temp) > 0 {
+						flush(i)
+						*out = append(*out, temp...)
+						i = close + 1
+						continue
+					}
+				}
+			}
+			write(i)
 			i++
-		case italic && closes(i, 1):
-			flush()
-			italic = false
-			i++
+		case '*':
+			L := runLen(i, '*')
+			consumed := 0
+			for consumed < L {
+				pos, rem := i+consumed, L-consumed
+				closeOK := canClose(pos)
+				switch {
+				case st.bold && st.italic && rem >= 3 && closeOK:
+					flush(pos)
+					st.bold, st.italic = false, false
+					consumed += 3
+				case st.bold && rem >= 2 && closeOK:
+					flush(pos)
+					st.bold = false
+					consumed += 2
+				case st.italic && rem >= 1 && closeOK:
+					flush(pos)
+					st.italic = false
+					consumed++
+				case !st.bold && !st.italic && rem >= 3 && canOpen(pos, 3) && hasClose(pos, 3, '*'):
+					flush(pos)
+					st.bold, st.italic = true, true
+					consumed += 3
+				case !st.bold && rem >= 2 && canOpen(pos, 2) && hasClose(pos, 2, '*'):
+					flush(pos)
+					st.bold = true
+					consumed += 2
+				case !st.italic && rem >= 1 && canOpen(pos, 1) && hasClose(pos, 1, '*'):
+					flush(pos)
+					st.italic = true
+					consumed++
+				default:
+					write(pos)
+					consumed++
+				}
+			}
+			i += L
+		case '~':
+			L := runLen(i, '~')
+			consumed := 0
+			for consumed < L {
+				pos, rem := i+consumed, L-consumed
+				closeOK := canClose(pos)
+				switch {
+				case st.strike && rem >= 2 && closeOK:
+					flush(pos)
+					st.strike = false
+					consumed += 2
+				case !st.strike && rem >= 2 && canOpen(pos, 2) && hasClose(pos, 2, '~'):
+					flush(pos)
+					st.strike = true
+					consumed += 2
+				default:
+					write(pos)
+					consumed++
+				}
+			}
+			i += L
 		default:
-			cur.WriteRune(r[i])
+			write(i)
 			i++
 		}
 	}
-	flush()
-	return out
+	flush(end)
+}
+
+// allSpace reports whether rs are all spaces.
+func allSpace(rs []rune) bool {
+	for _, r := range rs {
+		if r != ' ' {
+			return false
+		}
+	}
+	return true
+}
+
+// linkAt finds a [label](url) link starting at i: the index of its ], its
+// URL and the index of its closing ). Destinations may contain balanced
+// parentheses.
+func linkAt(r []rune, i, end int) (labelEnd int, url string, close int, ok bool) {
+	depth := 0
+	j := i + 1
+	for ; j < end; j++ {
+		switch r[j] {
+		case '[':
+			depth++
+		case ']':
+			if depth == 0 {
+				goto labelFound
+			}
+			depth--
+		}
+	}
+	return 0, "", 0, false
+labelFound:
+	if j+1 >= end || r[j+1] != '(' {
+		return 0, "", 0, false
+	}
+	paren := 1
+	for k := j + 2; k < end; k++ {
+		switch r[k] {
+		case '(':
+			paren++
+		case ')':
+			paren--
+			if paren == 0 {
+				u := strings.TrimSpace(string(r[j+2 : k]))
+				if u == "" {
+					return 0, "", 0, false
+				}
+				return j, u, k, true
+			}
+		}
+	}
+	return 0, "", 0, false
 }
 
 // ToggleTask ticks the task on source line i of text, or unticks it.

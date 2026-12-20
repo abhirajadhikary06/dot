@@ -636,6 +636,18 @@ func (a *App) stylePanel(gtx C) D {
 		)
 	case canvas.Text:
 		add("FONT", a.fontRow(&a.panelFont, &a.boldBtn, &a.italicBtn),
+			"STYLE",
+			func(gtx C) D {
+				_, bold, italic, size, _ := cv.TextStyle()
+				var cs []layout.Widget
+				for i, p := range canvas.TextPresets {
+					i, p := i, p
+					cs = append(cs, func(gtx C) D {
+						return a.chip(gtx, &a.textPresetBtns[i], p.Name, bold == p.Bold && italic == p.Italic && size == p.Size)
+					})
+				}
+				return flow(gtx, cs...)
+			},
 			"COLOUR", colors(penPalette, cv.PenColor), "SIZE",
 			func(gtx C) D {
 				var cs []layout.Widget
@@ -826,7 +838,11 @@ func (a *App) penPreview(gtx C) D {
 
 func (a *App) selectionBar(gtx C) {
 	if r, ok := a.cv.EditingRect(); ok {
-		a.floatBar(gtx, r, a.formatBar)
+		// While actively typing, the format bar steps aside; it comes back
+		// two seconds after typing stops.
+		if !a.typingBarHidden() {
+			a.floatBar(gtx, r, a.formatBar)
+		}
 		return
 	}
 	if r, ok := a.cv.CropRect(); ok {
@@ -1643,52 +1659,104 @@ func (a *App) fontChip(gtx C, c *widget.Clickable, label string, f font.Font, ac
 	})
 }
 
-// formatBar floats above the text being typed: font, bold, italic, size,
-// colour — everything one click away while writing.
+// typingBarHidden reports whether the text box's floating format bar is
+// hidden while the text is actively being typed. fmtPeek (the "show now"
+// shortcut) brings it back immediately.
+func (a *App) typingBarHidden() bool {
+	return !a.cfg.NoTypingHide && a.cv.TypingActive() && !a.fmtPeek
+}
+
+// formatBar floats above the text being typed: presets, font, bold, italic
+// and size stay one click away; lists, colours and the inline evaluator
+// live in the "…" overflow menu so the bar stays narrow while writing.
 func (a *App) formatBar(gtx C) D {
-	_, _, _, size, col := a.cv.TextStyle()
-	ch := []layout.FlexChild{
+	_, _, _, size, _ := a.cv.TextStyle()
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: 6, Left: 4}.Layout(gtx, a.fontRow(&a.fmtFont, &a.fmtBold, &a.fmtItalic))
+			_, bold, italic, sz, _ := a.cv.TextStyle()
+			ws := make([]layout.Widget, 0, len(canvas.TextPresets))
+			for i, p := range canvas.TextPresets {
+				i, p := i, p
+				ws = append(ws, func(gtx C) D {
+					return a.chip(gtx, &a.fmtPresetBtns[i], p.Name, bold == p.Bold && italic == p.Italic && sz == p.Size)
+				})
+			}
+			return layout.Inset{Left: 4}.Layout(gtx, func(gtx C) D { return flow(gtx, ws...) })
 		}),
 		layout.Rigid(vsep),
 		layout.Rigid(func(gtx C) D {
-			return a.iconBtn(gtx, &a.fmtList, gBullets, false, "Bullet list  (- at a line's start)")
-		}),
-		layout.Rigid(func(gtx C) D {
-			return a.iconBtn(gtx, &a.fmtTask, gTasks, false, "Checklist  ([ ] at a line's start; tap a box to tick it)")
+			return layout.Inset{Top: 6, Left: 4}.Layout(gtx, a.fontRow(&a.fmtFont, &a.fmtBold, &a.fmtItalic))
 		}),
 		layout.Rigid(vsep),
 		layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.fmtSmaller, gZoomOut, false, "Smaller") }),
 		layout.Rigid(func(gtx C) D { return a.text(gtx, strconv.Itoa(int(size)), cText, 13) }),
 		layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.fmtBigger, gZoomIn, false, "Bigger") }),
 		layout.Rigid(vsep),
+		layout.Rigid(a.formatMoreBtn),
+	)
+}
+
+// formatMoreBtn is the "…" button opening the format bar's overflow menu.
+func (a *App) formatMoreBtn(gtx C) D {
+	d := layout.Inset{Left: 2, Right: 6}.Layout(gtx, func(gtx C) D {
+		return a.chip(gtx, &a.fmtMoreBtn, "…", a.fmtMoreOpen)
+	})
+	if a.fmtMoreBtn.Hovered() {
+		a.tooltip(gtx, "Lists, colours and = evaluate", image.Pt(d.Size.X/2, d.Size.Y+gtx.Dp(4)))
+	}
+	if a.fmtMoreOpen {
+		// The menu is drawn on top of everything (op.Defer) so it can
+		// overflow its bar, like the font dropdown's menu.
+		m := op.Record(gtx.Ops)
+		t := op.Offset(image.Pt(0, d.Size.Y+gtx.Dp(6))).Push(gtx.Ops)
+		a.formatMoreMenu(gtx)
+		t.Pop()
+		op.Defer(gtx.Ops, m.Stop())
+	}
+	return d
+}
+
+// formatMoreMenu is the format bar's overflow menu: bullet list, checklist,
+// colour swatches and the inline evaluator.
+func (a *App) formatMoreMenu(gtx C) D {
+	gtx.Constraints.Min = image.Point{}
+	gtx.Constraints.Max.X = gtx.Dp(300)
+	_, _, _, _, col := a.cv.TextStyle()
+	ws := []layout.Widget{
+		func(gtx C) D {
+			return a.iconBtn(gtx, &a.fmtList, gBullets, false, "Bullet list  (- at a line's start)")
+		},
+		func(gtx C) D {
+			return a.iconBtn(gtx, &a.fmtTask, gTasks, false, "Checklist  ([ ] at a line's start; tap a box to tick it)")
+		},
 	}
 	for i, c := range a.selPalette()[:len(a.fmtColors)] {
 		i, c := i, c
-		ch = append(ch, layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: 6, Left: 2}.Layout(gtx, func(gtx C) D { return a.swatch(gtx, &a.fmtColors[i], c, c == col) })
-		}))
+		ws = append(ws, func(gtx C) D {
+			return a.swatch(gtx, &a.fmtColors[i], c, c == col)
+		})
 	}
 	if res, hasEq, ok := a.cv.PreviewEval(); ok {
-		ch = append(ch, layout.Rigid(vsep), layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: 6}.Layout(gtx, func(gtx C) D {
-				d := a.chip(gtx, &a.fmtEval, "= "+res, true)
-				if a.fmtEval.Hovered() {
-					hint := "Insert = " + res
-					if hasEq {
-						hint = "Insert " + res + "  Tab"
-					}
-					if k := keyLabel(actEval); k != "" {
-						hint += " · " + k
-					}
-					a.tooltip(gtx, hint, image.Pt(d.Size.X/2, d.Size.Y+gtx.Dp(4)))
+		ws = append(ws, func(gtx C) D {
+			d := a.chip(gtx, &a.fmtEval, "= "+res, true)
+			if a.fmtEval.Hovered() {
+				hint := "Insert = " + res
+				if hasEq {
+					hint = "Insert " + res + "  Tab"
 				}
-				return d
-			})
-		}))
+				if k := keyLabel(actEval); k != "" {
+					hint += " · " + k
+				}
+				a.tooltip(gtx, hint, image.Pt(d.Size.X/2, d.Size.Y+gtx.Dp(4)))
+			}
+			return d
+		})
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, ch...)
+	return card(gtx, func(gtx C) D {
+		return layout.Inset{Top: 6, Left: 8, Right: 8, Bottom: 6}.Layout(gtx, func(gtx C) D {
+			return flow(gtx, ws...)
+		})
+	})
 }
 
 // shapeTile is a gallery button that previews the shape it makes.

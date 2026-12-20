@@ -94,6 +94,15 @@ func TestSettingsPage(t *testing.T) {
 		a.cv.TextFont != "Caveat" || a.cv.TextSize != textSizes[4] || !a.cv.TextBold || !a.cv.TextItalic {
 		t.Fatalf("default text style not kept: %+v", got)
 	}
+	// The text presets set size and bold/italic together.
+	click(&s.stylePresets[0])
+	if got = settings.Load(); got.TextSize != 32 || !got.TextBold || got.TextItalic {
+		t.Fatalf("Title preset not kept: %+v", got)
+	}
+	click(&s.stylePresets[2])
+	if got = settings.Load(); got.TextSize != 14 || got.TextBold || got.TextItalic {
+		t.Fatalf("Paragraph preset not kept: %+v", got)
+	}
 	a.cfg.Recent = []string{"/gone.dott"}
 	if a.lastNotebook() != "" {
 		t.Error("the last notebook is gone")

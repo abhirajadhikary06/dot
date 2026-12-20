@@ -520,9 +520,11 @@ type App struct {
 	selCrop, cropDone, cropCancel                                    widget.Clickable
 	panelFont, fmtFont                                               fontDrop
 	boldBtn, italicBtn, fmtBold, fmtItalic, fmtSmaller, fmtBigger    widget.Clickable
-	fmtList, fmtTask, fmtEval                                        widget.Clickable // the text's lists & inline evaluator
-	selEval                                                          widget.Clickable // evaluate selected text box
-	tblAddRow, tblAddCol, tblDelRow, tblDelCol, tblHeader            widget.Clickable // a selected table's bar
+	fmtList, fmtTask, fmtEval                                        widget.Clickable    // the text's lists & inline evaluator
+	fmtPresetBtns                                                    [3]widget.Clickable // Title, Subtitle, Paragraph on the format bar
+	fmtMoreBtn                                                       widget.Clickable    // the format bar's "…" overflow menu
+	selEval                                                          widget.Clickable    // evaluate selected text box
+	tblAddRow, tblAddCol, tblDelRow, tblDelCol, tblHeader            widget.Clickable    // a selected table's bar
 	fmtColors                                                        [6]widget.Clickable
 	recent                                                           [8]widget.Clickable
 	colors                                                           [16]widget.Clickable
@@ -534,8 +536,11 @@ type App struct {
 	fillOpacity                                                      widget.Float
 	fillPicker                                                       *colorPicker
 	showFillPicker                                                   bool
+	fmtMoreOpen                                                      bool // the format bar's "…" overflow menu is open
+	fmtPeek                                                          bool // the format bar was asked back while typing
 	eraseModes                                                       [2]widget.Clickable
 	textSizeBtns                                                     [6]widget.Clickable
+	textPresetBtns                                                   [3]widget.Clickable
 	penW, hiW, erW, sensF, smoothF                                   widget.Float
 	taperB, snapB, hlSnapB                                           widget.Bool
 	selCleanInk                                                      widget.Clickable
@@ -754,6 +759,7 @@ func (a *App) applySettings() {
 		cv.TextFont = "Sans"
 	}
 	cv.TextBold, cv.TextItalic = s.TextBold, s.TextItalic
+	cv.TypingIdleFor = a.typingHideDelay()
 	cv.LineStyle, cv.FillColor = s.LineStyle, nrgba(s.FillColor)
 	a.showPages = s.ShowPages
 	cv.Sketch, cv.ShapeCorner = s.Sketch, max(0, min(1, s.ShapeCorner))
@@ -761,6 +767,15 @@ func (a *App) applySettings() {
 	for _, c := range s.RecentColors {
 		a.recentColors = append(a.recentColors, nrgba(c))
 	}
+}
+
+// typingHideDelay is how long after you stop typing the text box's format
+// bar comes back; the setting's 0 means the default, 2 seconds.
+func (a *App) typingHideDelay() time.Duration {
+	if a.cfg.TypingHideDelay > 0 {
+		return time.Duration(a.cfg.TypingHideDelay * float32(time.Second))
+	}
+	return 2 * time.Second
 }
 
 func (a *App) collectSettings() settings.Settings {
@@ -1771,6 +1786,8 @@ func (a *App) handleKeys(gtx C) {
 		key.Filter{Required: sc, Optional: key.ModShift, Name: "+"},
 		key.Filter{Required: sc, Name: "-"},
 		key.Filter{Required: sc, Name: "0"},
+		key.Filter{Required: sc, Name: "B"},                         // bold while editing text
+		key.Filter{Required: sc, Name: "I"},                         // italic while editing text
 		key.Filter{Required: sc, Optional: key.ModShift, Name: "G"}, // find: next / previous
 		key.Filter{Name: key.NameEscape},
 		key.Filter{Name: key.NamePageDown},
@@ -1958,6 +1975,10 @@ func (a *App) handleKeys(gtx C) {
 			}
 			continue
 		}
+		if e.Name == key.NameEscape && a.cv.SlashOpen() { // the "/" menu closes first
+			a.cv.CloseSlash()
+			continue
+		}
 		if e.Name == key.NameEscape && a.cv.Editing() {
 			a.cv.FinishText()
 			continue
@@ -1975,6 +1996,10 @@ func (a *App) handleKeys(gtx C) {
 		}
 		// Fixed keys.
 		switch {
+		case cmd && e.Name == "B" && a.cv.Editing():
+			a.formatText("bold")
+		case cmd && e.Name == "I" && a.cv.Editing():
+			a.formatText("italic")
 		case cmd && e.Name == "A":
 			a.cv.SelectAll()
 		case cmd && e.Name == "C":
@@ -2034,6 +2059,16 @@ func (a *App) runAction(gtx C, act action) {
 		return
 	}
 	switch act {
+	case actTitle:
+		a.applyTextPreset(0)
+	case actSubtitle:
+		a.applyTextPreset(1)
+	case actParagraph:
+		a.applyTextPreset(2)
+	case actPeek:
+		if a.cv.Editing() { // bring the format bar back without waiting
+			a.fmtPeek = true
+		}
 	case actRuler:
 		a.cv.ShowInstrument(canvas.Ruler)
 	case actSetSquare:
@@ -2248,6 +2283,31 @@ func (a *App) pageChanges() {
 		if !a.statsUI.on {
 			a.dropStats()
 		}
+	}
+}
+
+// applyTextPreset styles the text being edited (and new text) with one of
+// canvas.TextPresets, keeping its font family and colour.
+func (a *App) applyTextPreset(i int) {
+	if i < 0 || i >= len(canvas.TextPresets) {
+		return
+	}
+	fam, _, _, _, col := a.cv.TextStyle()
+	p := canvas.TextPresets[i]
+	a.cv.SetTextStyle(fam, p.Bold, p.Italic, p.Size, col)
+}
+
+// formatText toggles bold or italic on the selected words (as **markdown**),
+// or on the whole box's style when there is no selection.
+func (a *App) formatText(kind string) {
+	fam, bold, italic, size, col := a.cv.TextStyle()
+	if !a.cv.FormatText(kind) {
+		if kind == "bold" {
+			bold = !bold
+		} else {
+			italic = !italic
+		}
+		a.cv.SetTextStyle(fam, bold, italic, size, col)
 	}
 }
 

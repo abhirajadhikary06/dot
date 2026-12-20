@@ -177,17 +177,37 @@ func svgRich(s *strings.Builder, e *document.RawElement, size float32) {
 	lay := canvas.LayoutRich(e, canvas.MeasureLine)
 	fmt.Fprintf(s, `<g%s>`+"\n", svgRotate(e))
 	for _, r := range lay.Runs {
-		style := fmt.Sprintf(`font-family="%s" font-size="%s"`, xmlEscape(fam), f(size))
-		if boxBold || r.Bold {
+		rsize := r.Size
+		if rsize <= 0 {
+			rsize = size
+		}
+		attr := r.FontAttr(fam, boxBold, boxItalic)
+		rfam, rb, ri := canvas.ParseFont(attr)
+		style := fmt.Sprintf(`font-family="%s" font-size="%s"`, xmlEscape(rfam), f(rsize))
+		if rb {
 			style += ` font-weight="bold"`
 		}
-		if boxItalic || r.Italic {
+		if ri {
 			style += ` font-style="italic"`
 		}
-		if r.Done {
-			style += ` text-decoration="line-through" opacity="0.5"`
+		var decors []string
+		if r.Done || r.Strike {
+			decors = append(decors, "line-through")
 		}
-		fmt.Fprintf(s, `<text x="%s" y="%s" %s %s>%s</text>`+"\n", f(x+r.X), f(y+r.Y+size*0.9), style, svgColor(e.Color()), xmlEscape(r.Text))
+		if r.Link != "" {
+			decors = append(decors, "underline")
+		}
+		if len(decors) > 0 {
+			style += fmt.Sprintf(` text-decoration="%s"`, strings.Join(decors, " "))
+		}
+		if r.Done {
+			style += ` opacity="0.5"`
+		}
+		col := e.Color()
+		if r.Link != "" {
+			col = canvas.Accent
+		}
+		fmt.Fprintf(s, `<text x="%s" y="%s" %s %s>%s</text>`+"\n", f(x+r.X), f(y+r.Y+rsize*0.9), style, svgColor(col), xmlEscape(r.Text))
 	}
 	col := svgColor(e.Color())
 	for _, mk := range lay.Marks {

@@ -18,7 +18,11 @@ func TestParseRich(t *testing.T) {
 		{"a **bold** word", PlainLine, []RichSpan{sp("a ", false, false), sp("bold", true, false), sp(" word", false, false)}},
 		{"*italic* and ***both***", PlainLine, []RichSpan{sp("italic", false, true), sp(" and ", false, false), sp("both", true, true)}},
 		{"**bold with *italic* inside**", PlainLine, []RichSpan{sp("bold with ", true, false), sp("italic", true, true), sp(" inside", true, false)}},
+		{"This is *italic*.", PlainLine, []RichSpan{sp("This is ", false, false), sp("italic", false, true), sp(".", false, false)}},
+		{"(*italic*)", PlainLine, []RichSpan{sp("(", false, false), sp("italic", false, true), sp(")", false, false)}},
+		{"so **bold**!", PlainLine, []RichSpan{sp("so ", false, false), sp("bold", true, false), sp("!", false, false)}},
 		{"2*3*4 = 24", PlainLine, []RichSpan{sp("2*3*4 = 24", false, false)}},           // maths stays maths
+		{"x*y*z", PlainLine, []RichSpan{sp("x*y*z", false, false)}},                     // names stay names
 		{"a * b and c * d", PlainLine, []RichSpan{sp("a * b and c * d", false, false)}}, // lone stars
 		{"**not closed", PlainLine, []RichSpan{sp("**not closed", false, false)}},
 		{"- milk", BulletLine, []RichSpan{sp("milk", false, false)}},
@@ -37,6 +41,65 @@ func TestParseRich(t *testing.T) {
 	lines := ParseRich("one\n\n- two")
 	if len(lines) != 3 || lines[1].Spans != nil || lines[2].Src != 2 || lines[2].Kind != BulletLine {
 		t.Fatalf("lines %+v", lines)
+	}
+}
+
+func TestParseRichExtras(t *testing.T) {
+	url := "https://example.com/a_(b)"
+	for _, c := range []struct {
+		in   string
+		want []RichSpan
+	}{
+		{"~~old~~", []RichSpan{{Text: "old", Strike: true}}},
+		{"a ~~struck~~ word", []RichSpan{{Text: "a "}, {Text: "struck", Strike: true}, {Text: " word"}}},
+		{"~not~ ~~yes~~", []RichSpan{{Text: "~not~ "}, {Text: "yes", Strike: true}}},
+		{"`code`", []RichSpan{{Text: "code", Code: true}}},
+		{"`x * y` stays code", []RichSpan{{Text: "x * y", Code: true}, {Text: " stays code"}}},
+		{"` code `", []RichSpan{{Text: "code", Code: true}}},
+		{"``a ` b``", []RichSpan{{Text: "a ` b", Code: true}}},
+		{"[site](" + url + ")", []RichSpan{{Text: "site", Link: url}}},
+		{"[**bold** link](" + url + ")", []RichSpan{{Text: "bold", Bold: true, Link: url}, {Text: " link", Link: url}}},
+		{"[x]() and [y] (z)", []RichSpan{{Text: "[x]() and [y] (z)"}}},
+		{"~~**both**~~", []RichSpan{{Text: "both", Bold: true, Strike: true}}},
+		{"**bold `code`**", []RichSpan{{Text: "bold ", Bold: true}, {Text: "code", Bold: true, Code: true}}},
+	} {
+		got := ParseRich(c.in)[0].Spans
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q: %+v, want %+v", c.in, got, c.want)
+		}
+	}
+	// The recorded offsets span exactly each visible run, skipping hidden
+	// markers (strike, code padding, link parentheses and URL).
+	text := "a ~~old~~ ` code ` [site](" + url + ") end"
+	r := []rune(text)
+	for _, line := range ParseRichPos(text) {
+		for _, sp := range line.Spans {
+			if got := string(r[sp.Start:sp.End]); got != sp.Text {
+				t.Errorf("span %q has raw range %q", sp.Text, got)
+			}
+		}
+	}
+}
+
+func TestContinueMarker(t *testing.T) {
+	for _, c := range []struct {
+		line   string
+		marker string
+		prefix int
+		ok     bool
+	}{
+		{"- milk", "- ", 2, true},
+		{"* eggs", "- ", 2, true},
+		{"• bread", "- ", 2, true},
+		{"[ ] task", "[ ] ", 4, true},
+		{"[x] done", "[ ] ", 4, true},
+		{"[ ]", "[ ] ", 3, true},
+		{"plain", "", 0, false},
+	} {
+		marker, prefix, ok := ContinueMarker(c.line)
+		if marker != c.marker || prefix != c.prefix || ok != c.ok {
+			t.Errorf("%q: %q %d %v, want %q %d %v", c.line, marker, prefix, ok, c.marker, c.prefix, c.ok)
+		}
 	}
 }
 
@@ -62,3 +125,31 @@ func TestToggleTask(t *testing.T) {
 }
 
 func f32Zero() f32.Point { return f32.Point{} }
+
+func TestHeadings(t *testing.T) {
+	lines := ParseRich("# Title\n## Sub\nplain\n- bullet\n#hashtag\n#")
+	if lines[0].Kind != Heading1Line || len(lines[0].Spans) != 1 || lines[0].Spans[0].Text != "Title" {
+		t.Errorf("# line: %+v", lines[0])
+	}
+	if lines[1].Kind != Heading2Line || lines[1].Spans[0].Text != "Sub" {
+		t.Errorf("## line: %+v", lines[1])
+	}
+	if lines[2].Kind != PlainLine || lines[3].Kind != BulletLine {
+		t.Errorf("plain/bullet: %v %v", lines[2].Kind, lines[3].Kind)
+	}
+	if lines[4].Kind != PlainLine || lines[5].Kind != PlainLine {
+		t.Error("#hashtag and a lone # must stay plain")
+	}
+	for line, want := range map[string]int{"# t": 2, "## t": 3, "- t": 2, "[ ] t": 4, "plain": 0} {
+		if got := HiddenPrefix(line); got != want {
+			t.Errorf("HiddenPrefix(%q) = %d, want %d", line, got, want)
+		}
+	}
+	// Enter on a heading does not continue its marker: the next line is plain.
+	if _, _, ok := ContinueMarker("# title"); ok {
+		t.Error("a heading continued onto the next line")
+	}
+	if _, _, ok := ContinueMarker("## title"); ok {
+		t.Error("a subtitle continued onto the next line")
+	}
+}

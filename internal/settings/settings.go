@@ -82,6 +82,12 @@ type Settings struct {
 	// PlainToolbar is the normal tool bar, always open, instead of the
 	// liquid one that melts into a circle while you write.
 	PlainToolbar bool `json:",omitempty"`
+	// NoTypingHide keeps the text box's format bar in place while you
+	// type; normally it hides while typing and comes back after you stop.
+	NoTypingHide bool `json:",omitempty"`
+	// TypingHideDelay is how many seconds after you stop typing the
+	// format bar comes back. 0 means the default, 2 seconds.
+	TypingHideDelay float32 `json:",omitempty"`
 	// ToolbarOrder is the tool bar's tools in the order chosen, and
 	// ToolbarHidden the ones taken off it (ids as in ui.dockIDs).
 	ToolbarOrder  []string `json:",omitempty"`

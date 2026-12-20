@@ -364,3 +364,55 @@ func TestThicknessPopupOnBrackets(t *testing.T) {
 		t.Fatalf("] fired while typing: width %v->%v notice=%v", beforeW, k.cv.PenWidth, k.widthNotice.until)
 	}
 }
+
+func TestTextEditingKeysStayInTheField(t *testing.T) {
+	// While a text field has the keyboard, ⌘Z belongs to the field's own
+	// undo, not to the notebook's.
+	if !editingKey("Z") {
+		t.Error("Z is not left to a focused text field")
+	}
+	for _, f := range keyFilters(true) {
+		if f.Name == "Z" {
+			t.Error("the undo shortcut is still taken while typing")
+		}
+	}
+	found := false
+	for _, f := range keyFilters(false) {
+		if f.Name == "Z" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("⌘Z is missing when not typing")
+	}
+}
+
+func TestFormatTextAndPeekAndDelay(t *testing.T) {
+	k := newPaletteApp(t)
+	// formatText falls back to the box's style when no words are selected.
+	bold, italic := k.cv.TextBold, k.cv.TextItalic
+	k.formatText("bold")
+	if k.cv.TextBold == bold {
+		t.Error("formatText didn't toggle bold")
+	}
+	k.formatText("italic")
+	if k.cv.TextItalic == italic {
+		t.Error("formatText didn't toggle italic")
+	}
+	// The peek shortcut is a real, rebindable action.
+	if def := defaultKey(actPeek); def != kb(kSC, ".") {
+		t.Errorf("peek default: %v", def)
+	}
+	// The format bar's delay: 2 s by default, whatever the user picks.
+	if got := k.typingHideDelay(); got != 2*time.Second {
+		t.Errorf("default delay: %v", got)
+	}
+	k.cfg.TypingHideDelay = 0.5
+	if got := k.typingHideDelay(); got != 500*time.Millisecond {
+		t.Errorf("half-second delay: %v", got)
+	}
+	k.applySettings()
+	if k.cv.TypingIdleFor != 500*time.Millisecond {
+		t.Errorf("canvas delay: %v", k.cv.TypingIdleFor)
+	}
+}

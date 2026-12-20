@@ -288,6 +288,19 @@ func (a *App) handleClicks(gtx C) {
 	// format bar; they apply to new text and to the text being edited.
 	fam, bold, italic, size, col := cv.TextStyle()
 	restyle := func() { cv.SetTextStyle(fam, bold, italic, size, col) }
+	for i := range a.textPresetBtns {
+		if a.textPresetBtns[i].Clicked(gtx) {
+			a.applyTextPreset(i)
+			_, bold, italic, size, col = cv.TextStyle()
+		}
+	}
+	for i := range a.fmtPresetBtns {
+		if a.fmtPresetBtns[i].Clicked(gtx) {
+			a.applyTextPreset(i)
+			_, bold, italic, size, col = cv.TextStyle()
+			a.fmtMoreOpen = false
+		}
+	}
 	for i := range a.textSizeBtns {
 		if a.textSizeBtns[i].Clicked(gtx) {
 			size = textSizes[i]
@@ -297,43 +310,59 @@ func (a *App) handleClicks(gtx C) {
 	for _, dd := range []*fontDrop{&a.panelFont, &a.fmtFont} {
 		if dd.btn.Clicked(gtx) {
 			dd.open = !dd.open
+			a.fmtMoreOpen = false
 		}
 		for i, f := range canvas.FontFamilies {
 			if dd.items[i].Clicked(gtx) {
 				fam, dd.open = f, false
 				restyle()
+				a.fmtMoreOpen = false
 			}
 		}
 	}
-	if !cv.Editing() {
+	if a.fmtMoreBtn.Clicked(gtx) {
+		a.fmtMoreOpen = !a.fmtMoreOpen
+	}
+	if !cv.Editing() || a.typingBarHidden() {
 		a.fmtFont.open = false
+		a.fmtMoreOpen = false
+	}
+	// The peek lasts until typing pauses or the box is left; then the bar
+	// hides again while the next typing session starts.
+	if !cv.Editing() || !cv.TypingActive() {
+		a.fmtPeek = false
 	}
 	// B and I while typing: the selected words if there are some (marked
 	// **bold**, *italic*), else the whole box, as before.
-	if a.boldBtn.Clicked(gtx) || a.fmtBold.Clicked(gtx) && !cv.FormatText("bold") {
-		bold = !bold
-		restyle()
+	if a.boldBtn.Clicked(gtx) || a.fmtBold.Clicked(gtx) {
+		a.fmtMoreOpen = false
+		a.formatText("bold")
 	}
-	if a.italicBtn.Clicked(gtx) || a.fmtItalic.Clicked(gtx) && !cv.FormatText("italic") {
-		italic = !italic
-		restyle()
+	if a.italicBtn.Clicked(gtx) || a.fmtItalic.Clicked(gtx) {
+		a.fmtMoreOpen = false
+		a.formatText("italic")
 	}
 	if a.fmtList.Clicked(gtx) {
 		cv.FormatText("bullet")
+		a.fmtMoreOpen = false
 	}
 	if a.fmtTask.Clicked(gtx) {
 		cv.FormatText("task")
+		a.fmtMoreOpen = false
 	}
 	if a.fmtEval.Clicked(gtx) {
 		cv.ApplyEval()
+		a.fmtMoreOpen = false
 	}
 	if a.fmtSmaller.Clicked(gtx) {
 		size = max(6, size-2)
 		restyle()
+		a.fmtMoreOpen = false
 	}
 	if a.fmtBigger.Clicked(gtx) {
 		size = min(200, size+2)
 		restyle()
+		a.fmtMoreOpen = false
 	}
 	for i := range a.fmtColors {
 		if a.fmtColors[i].Clicked(gtx) {

@@ -62,6 +62,88 @@ func TestLayoutRich(t *testing.T) {
 	}
 }
 
+// Strikethrough, inline code and links lay out in their own styles, with
+// their markers hidden and code measured in the Mono face.
+func TestLayoutRichExtras(t *testing.T) {
+	url := "https://example.com"
+	e := richBox("a ~~old~~ `code` [site]("+url+") end", 0)
+	lay := LayoutRich(e, MeasureLine)
+	var old, code, site bool
+	for _, r := range lay.Runs {
+		if strings.ContainsAny(r.Text, "~`") || strings.Contains(r.Text, url) {
+			t.Fatalf("a marker or URL was drawn: %q", r.Text)
+		}
+		switch r.Text {
+		case "old":
+			old = r.Strike
+		case "code":
+			fam, _, _ := ParseFont(r.FontAttr("Serif", false, false))
+			code = r.Code && fam == "Mono"
+		case "site":
+			site = r.Link == url
+		}
+	}
+	if !old || !code || !site {
+		t.Fatalf("extras lost: old %v code %v site %v in %+v", old, code, site, lay.Runs)
+	}
+}
+
+// Clicking bold or italic on a mixed selection makes all of the visible
+// selection bold/italic rather than wrapping the markers; clicking again
+// removes it. The surrounding lines and list prefixes stay as they were.
+func TestFormatTextMixedStyles(t *testing.T) {
+	c, frame := addPageCanvas(t)
+	d := document.New()
+	c.SetDocument(d)
+	frame()
+	c.startText(d.Pages[0], f32.Pt(100, 100))
+	set := func(s string, a, b int) { c.editor.SetText(s); c.editor.SetCaret(a, b) }
+
+	// The whole line is partly bold: bold normalises it to all bold, then
+	// unwraps it.
+	mixed := "one **two** three"
+	set(mixed, 0, len([]rune(mixed)))
+	if !c.FormatText("bold") || c.editor.Text() != "**one two three**" {
+		t.Fatalf("mixed bold: %q", c.editor.Text())
+	}
+	if s, e := c.editor.Selection(); s != 2 || e != len([]rune("**one two three**"))-2 {
+		t.Fatalf("selection after normalising bold: %d..%d", s, e)
+	}
+	c.FormatText("bold")
+	if got := c.editor.Text(); got != "one two three" {
+		t.Fatalf("bold off: %q", got)
+	}
+
+	// Only the selected words change; a partial bold selection extends
+	// bold over all the visible selected words.
+	set("a **bold** plain", 0, 8)
+	if !c.FormatText("bold") || c.editor.Text() != "**a bold** plain" {
+		t.Fatalf("partial mixed bold: %q", c.editor.Text())
+	}
+	// Italic behaves the same way.
+	set("a *it* plain", 0, 6)
+	if !c.FormatText("italic") || c.editor.Text() != "*a it* plain" {
+		t.Fatalf("partial mixed italic: %q", c.editor.Text())
+	}
+	// A bullet's prefix is kept and untouched lines stay byte for byte.
+	set("- **one** two\nplain *it*", 0, 13)
+	if !c.FormatText("bold") || c.editor.Text() != "- **one two**\nplain *it*" {
+		t.Fatalf("bold in a bullet: %q", c.editor.Text())
+	}
+	// Styling a link's label keeps the destination, and formatting text
+	// beside a mixed-style link keeps the whole link together.
+	url := "https://example.com"
+	set("[site]("+url+")", 1, 5)
+	if !c.FormatText("italic") || c.editor.Text() != "[*site*]("+url+")" {
+		t.Fatalf("italic link label: %q", c.editor.Text())
+	}
+	linked := "[**bold** link](" + url + ") plain"
+	set(linked, len([]rune(linked))-5, len([]rune(linked)))
+	if !c.FormatText("bold") || c.editor.Text() != "[**bold** link]("+url+") **plain**" {
+		t.Fatalf("bold beside a link: %q", c.editor.Text())
+	}
+}
+
 // Tapping a checkbox ticks it (one undo step); tapping again unticks it;
 // a plain text box's "[ ]" is just text.
 func TestTickTask(t *testing.T) {

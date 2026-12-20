@@ -46,6 +46,10 @@ const (
 	actShapes      action = "toolShapes"
 	actFill        action = "toolFill"
 	actText        action = "toolText"
+	actTitle       action = "textTitle"
+	actSubtitle    action = "textSubtitle"
+	actParagraph   action = "textParagraph"
+	actPeek        action = "textFormatPeek"
 	actLaser       action = "toolLaser"
 	actHand        action = "toolHand"
 	actEyedropper  action = "eyedropper"
@@ -209,6 +213,10 @@ var actionDefs = []actionDef{
 	{actShapes, "Tools", "Shapes", kb(0, "S")},
 	{actFill, "Tools", "Fill", kb(0, "B")},
 	{actText, "Tools", "Text", kb(0, "T")},
+	{actTitle, "Writing", "Title", kb(kSC, "1")},
+	{actSubtitle, "Writing", "Subtitle", kb(kSC, "2")},
+	{actParagraph, "Writing", "Paragraph", kb(kSC, "3")},
+	{actPeek, "Writing", "Format bar: show now", kb(kSC, ".")},
 	{actLaser, "Tools", "Laser pointer", kb(0, "L")},
 	{actHand, "Tools", "Pan", kb(0, "G")},
 	{actRuler, "Tools", "Ruler: show · put away", kb(kShift, "R")},
@@ -589,6 +597,8 @@ func editingKey(n key.Name) bool {
 	switch n {
 	case key.NameLeftArrow, key.NameRightArrow, key.NameUpArrow, key.NameDownArrow, key.NameHome, key.NameEnd,
 		key.NameDeleteBackward, key.NameDeleteForward, key.NameReturn, key.NameEnter:
+		return true
+	case "Z": // ⌘Z / ⇧⌘Z undo and redo the field's own text
 		return true
 	}
 	return false
