@@ -565,6 +565,8 @@ type App struct {
 	customW, customH                                                 widget.Editor
 	thumbs, setupList, styleList                                     widget.List
 	thumbClicks                                                      []widget.Clickable
+
+	underlineBtn, fmtUnderline widget.Clickable // underline next to bold and italic
 }
 
 // Options connect a window to the rest of the app.
@@ -758,7 +760,7 @@ func (a *App) applySettings() {
 	} else {
 		cv.TextFont = "Sans"
 	}
-	cv.TextBold, cv.TextItalic = s.TextBold, s.TextItalic
+	cv.TextBold, cv.TextItalic, cv.TextUnderline = s.TextBold, s.TextItalic, s.TextUnderline
 	cv.TypingIdleFor = a.typingHideDelay()
 	cv.LineStyle, cv.FillColor = s.LineStyle, nrgba(s.FillColor)
 	a.showPages = s.ShowPages
@@ -792,7 +794,7 @@ func (a *App) collectSettings() settings.Settings {
 	s.HighlightSnap, s.PenCrosshair = cv.HighlightSnap, cv.PenCrosshair
 	s.EraserRadius, s.EraserMode = cv.EraserRadius, int(cv.EraserMode)
 	s.ShapeKind, s.TextSize, s.ShowPages = int(cv.ShapeKind), cv.TextSize, a.showPages
-	s.TextFont, s.TextBold, s.TextItalic = cv.TextFont, cv.TextBold, cv.TextItalic
+	s.TextFont, s.TextBold, s.TextItalic, s.TextUnderline = cv.TextFont, cv.TextBold, cv.TextItalic, cv.TextUnderline
 	s.LineStyle, s.FillColor = cv.LineStyle, arr(cv.FillColor)
 	s.Sketch, s.ShapeCorner = cv.Sketch, cv.ShapeCorner
 	s.Keys = keyChanges()
@@ -1788,6 +1790,7 @@ func (a *App) handleKeys(gtx C) {
 		key.Filter{Required: sc, Name: "0"},
 		key.Filter{Required: sc, Name: "B"},                         // bold while editing text
 		key.Filter{Required: sc, Name: "I"},                         // italic while editing text
+		key.Filter{Required: sc, Name: "U"},                         // underline while editing text
 		key.Filter{Required: sc, Optional: key.ModShift, Name: "G"}, // find: next / previous
 		key.Filter{Name: key.NameEscape},
 		key.Filter{Name: key.NamePageDown},
@@ -2000,6 +2003,8 @@ func (a *App) handleKeys(gtx C) {
 			a.formatText("bold")
 		case cmd && e.Name == "I" && a.cv.Editing():
 			a.formatText("italic")
+		case cmd && e.Name == "U" && a.cv.Editing():
+			a.formatText("underline")
 		case cmd && e.Name == "A":
 			a.cv.SelectAll()
 		case cmd && e.Name == "C":
@@ -2297,9 +2302,15 @@ func (a *App) applyTextPreset(i int) {
 	a.cv.SetTextStyle(fam, p.Bold, p.Italic, p.Size, col)
 }
 
-// formatText toggles bold or italic on the selected words (as **markdown**),
-// or on the whole box's style when there is no selection.
+// formatText toggles bold, italic or underline on the selected words, or on
+// the whole box's style when there is no selection.
 func (a *App) formatText(kind string) {
+	if kind == "underline" {
+		if !a.cv.FormatText(kind) {
+			a.cv.SetTextUnderline(!a.cv.UnderlineActive())
+		}
+		return
+	}
 	fam, bold, italic, size, col := a.cv.TextStyle()
 	if !a.cv.FormatText(kind) {
 		if kind == "bold" {

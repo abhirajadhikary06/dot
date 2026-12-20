@@ -25,7 +25,7 @@ import (
 
 const (
 	editPlaceholder = "Type something…"
-	richSyntaxTip   = "Tip:  **bold**  *italic*  ~~strike~~  `code`  [link](url)  - list  [ ] task  # title  ## subtitle  / commands"
+	richSyntaxTip   = "Tip:  **bold**  *italic*  __underline__  ~~strike~~  `code`  [link](url)  - list  [ ] task  # title  ## subtitle  / commands"
 )
 
 var richHintColor = color.NRGBA{0x90, 0x90, 0x98, 0xa8}
@@ -66,8 +66,11 @@ func (c *Canvas) layoutRichEditor(gtx layout.Context, te *textEdit, at f32.Point
 		c.typedAt = gtx.Now
 	}
 	key := txt + "\x00" + fontAttr + "\x00" + document.FormatNum(te.size) + "\x00" + document.FormatNum(te.wrap)
+	if te.underline {
+		key += "\x00underline"
+	}
 	if te.layKey != key {
-		te.lay = LayoutRichEdit(txt, fontAttr, te.size, te.wrap, MeasureLine)
+		te.lay = LayoutRichEditWithUnderline(txt, fontAttr, te.size, te.wrap, MeasureLine, te.underline)
 		te.layKey = key
 	}
 	lay := te.lay
@@ -494,18 +497,31 @@ func (c *Canvas) CloseSlash() {
 	}
 }
 
-// updateSlash opens the "/" menu when the caret is at the end of a line
-// holding only "/", and closes it as soon as that stops being true.
+// slashContext finds a slash immediately before the caret and the source
+// line containing it. The slash can be anywhere in the line, not just on a
+// line of its own.
+func slashContext(txt string, caret int) (slash, lineStart, lineEnd int, ok bool) {
+	r := []rune(txt)
+	caret = max(0, min(caret, len(r)))
+	if caret == 0 || r[caret-1] != '/' {
+		return 0, 0, 0, false
+	}
+	lineStart, lineEnd = lineBounds(txt, caret)
+	slash = caret - 1
+	if slash < lineStart || slash >= lineEnd {
+		return 0, 0, 0, false
+	}
+	return slash, lineStart, lineEnd, true
+}
+
+// updateSlash opens the "/" menu as soon as the caret is immediately after
+// a typed slash, on any line, and closes it when that is no longer true.
 func (c *Canvas) updateSlash(te *textEdit, start, end int) {
 	if !te.rich || c.ReadOnly || start != end {
 		te.slashOn = false
 		return
 	}
-	txt := c.editor.Text()
-	r := []rune(txt)
-	caret := max(0, min(start, len(r)))
-	ls, le := lineBounds(txt, caret)
-	if caret != le || le != ls+1 || r[ls] != '/' {
+	if _, _, _, ok := slashContext(c.editor.Text(), start); !ok {
 		te.slashOn = false
 		return
 	}
@@ -514,26 +530,33 @@ func (c *Canvas) updateSlash(te *textEdit, start, end int) {
 	}
 }
 
-// chooseSlash applies menu item i to the "/" line, replacing the slash
-// with the command's marker.
+// chooseSlash applies menu item i to the current line. It removes the slash
+// and any existing line marker, then puts the chosen marker at the start of
+// the line so the other text is preserved.
 func (c *Canvas) chooseSlash(te *textEdit, i int) {
 	te.slashOn = false
 	if i < 0 || i >= len(slashMarks) {
 		return
 	}
 	txt := c.editor.Text()
-	r := []rune(txt)
 	start, end := c.editor.Selection()
 	if start != end {
 		return
 	}
+	r := []rune(txt)
 	caret := max(0, min(start, len(r)))
-	ls, le := lineBounds(txt, caret)
-	if caret != le || le != ls+1 || r[ls] != '/' {
+	slash, ls, le, ok := slashContext(txt, caret)
+	if !ok {
 		return // the line changed; there is no slash to replace
 	}
+	prefix := document.HiddenPrefix(string(r[ls:le]))
+	contentStart := ls + prefix
+	if slash < contentStart {
+		return // the slash is part of the existing marker, not a command
+	}
+	line := slashMarks[i] + string(r[contentStart:slash]) + string(r[slash+1:le])
 	c.editor.SetCaret(le, ls)
-	c.editor.Insert(slashMarks[i])
+	c.editor.Insert(line)
 }
 
 // drawSlashMenu draws the "/" command menu under the caret and takes its

@@ -600,7 +600,7 @@ func (a *App) stylePanel(gtx C) D {
 			},
 		)
 	case canvas.Text:
-		add("FONT", a.fontRow(&a.panelFont, &a.boldBtn, &a.italicBtn),
+		add("FONT", a.fontRow(&a.panelFont, &a.boldBtn, &a.italicBtn, &a.underlineBtn),
 			"COLOUR", colors(penPalette, cv.PenColor), "SIZE",
 			func(gtx C) D {
 				var cs []layout.Widget
@@ -1533,14 +1533,17 @@ type fontDrop struct {
 	list  widget.List
 }
 
-// fontRow: a font dropdown (each font previewed in itself) and B / I.
-func (a *App) fontRow(dd *fontDrop, bold, italic *widget.Clickable) layout.Widget {
+// fontRow: a font dropdown (each font previewed in itself) and B / I / U.
+func (a *App) fontRow(dd *fontDrop, bold, italic, underline *widget.Clickable) layout.Widget {
 	return func(gtx C) D {
 		fam, b, i, _, _ := a.cv.TextStyle()
 		ws := []layout.Widget{func(gtx C) D { return a.fontDropdown(gtx, dd, fam) }}
 		ws = append(ws,
 			func(gtx C) D { return a.fontChip(gtx, bold, "B", canvas.GioFont(fam, true, false), b) },
 			func(gtx C) D { return a.fontChip(gtx, italic, "I", canvas.GioFont(fam, false, true), i) },
+			func(gtx C) D {
+				return a.fontChip(gtx, underline, "U", canvas.GioFont(fam, false, false), a.cv.UnderlineActive())
+			},
 		)
 		return flow(gtx, ws...)
 	}
@@ -1569,13 +1572,13 @@ func (a *App) fontChip(gtx C, c *widget.Clickable, label string, f font.Font, ac
 	})
 }
 
-// formatBar floats above the text being typed: font, bold, italic, size,
-// colour — everything one click away while writing.
+// formatBar floats above the text being typed: font, bold, italic, underline,
+// size and colour — everything one click away while writing.
 func (a *App) formatBar(gtx C) D {
 	_, _, _, size, col := a.cv.TextStyle()
 	ch := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: 6, Left: 4}.Layout(gtx, a.fontRow(&a.fmtFont, &a.fmtBold, &a.fmtItalic))
+			return layout.Inset{Top: 6, Left: 4}.Layout(gtx, a.fontRow(&a.fmtFont, &a.fmtBold, &a.fmtItalic, &a.fmtUnderline))
 		}),
 		layout.Rigid(vsep),
 		layout.Rigid(func(gtx C) D { return a.iconBtn(gtx, &a.fmtSmaller, gZoomOut, false, "Smaller") }),

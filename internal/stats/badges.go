@@ -99,6 +99,16 @@ func count(key string) func(Data, Summary) int64 {
 	return func(d Data, _ Summary) int64 { return d.Counts[key] }
 }
 
+func colorsUsed(d Data, _ Summary) int64 {
+	var n int64
+	for key, value := range d.Counts {
+		if value > 0 && strings.HasPrefix(key, "color.") {
+			n++
+		}
+	}
+	return n
+}
+
 func minutes(f func(Summary) int64) func(Data, Summary) int64 {
 	return func(_ Data, s Summary) int64 { return f(s) / 60 }
 }
@@ -209,13 +219,18 @@ var Badges = []Badge{
 	{ID: "highlighter", Name: "Highlighter pro", Desc: "Highlight 200 times", Kind: "highlight", Goal: 200, XP: 100, value: count("highlight")},
 	{ID: "highlighter-1k", Name: "Neon scholar", Desc: "Highlight 1,000 times", Kind: "highlight", Goal: 1000, XP: 250, value: count("highlight")},
 	{ID: "shapes", Name: "Shape maker", Desc: "Draw 50 shapes", Kind: "shape", Goal: 50, XP: 50, value: count("shape")},
+	{ID: "shape-designer", Name: "Shape designer", Desc: "Draw 100 shapes", Kind: "shape", Goal: 100, XP: 100, value: count("shape")},
 	{ID: "architect", Name: "Architect", Desc: "Draw 500 shapes", Kind: "shape", Goal: 500, XP: 250, value: count("shape")},
 	{ID: "typist", Name: "Typist", Desc: "Add 50 text boxes", Kind: "text", Goal: 50, XP: 50, value: count("text")},
+	{ID: "typist-pro", Name: "Typist pro", Desc: "Add 100 text boxes", Kind: "text", Goal: 100, XP: 100, value: count("text")},
 	{ID: "wordsmith", Name: "Wordsmith", Desc: "Add 300 text boxes", Kind: "text", Goal: 300, XP: 250, value: count("text")},
+	{ID: "word-artist", Name: "Word artist", Desc: "Add 500 text boxes", Kind: "text", Goal: 500, XP: 250, value: count("text")},
 	{ID: "eraser", Name: "Clean slate", Desc: "Erase 100 times", Kind: "erase", Goal: 100, XP: 50, value: count("erase")},
 	{ID: "lasso", Name: "Lasso master", Desc: "Select with the lasso 50 times", Kind: "lasso", Goal: 50, XP: 50, value: count("lasso")},
 	{ID: "organiser", Name: "Organiser", Desc: "Select with the lasso 300 times", Kind: "lasso", Goal: 300, XP: 250, value: count("lasso")},
 	{ID: "painter", Name: "Paint bucket", Desc: "Fill 50 shapes with colour", Kind: "fill", Goal: 50, XP: 50, value: count("fill")},
+	{ID: "palette-explorer", Name: "Palette explorer", Desc: "Use 5 different colours", Kind: "fill", Goal: 5, Unit: "colours", XP: 50, value: colorsUsed},
+	{ID: "palette-master", Name: "Palette master", Desc: "Use 10 different colours", Kind: "fill", Goal: 10, Unit: "colours", XP: 250, value: colorsUsed},
 	{ID: "presenter", Name: "Presenter", Desc: "Use the laser pointer 50 times", Kind: "laser", Goal: 50, XP: 50, value: count("laser")},
 	{ID: "keynote", Name: "Keynote", Desc: "Use the laser pointer 300 times", Kind: "laser", Goal: 300, XP: 250, value: count("laser")},
 	// Pages, notebooks, PDFs

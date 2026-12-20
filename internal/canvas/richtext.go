@@ -32,6 +32,7 @@ type RichRun struct {
 	X, Y         float32
 	Text         string
 	Bold, Italic bool
+	Underline    bool
 	Strike, Code bool
 	Link         string
 	Done         bool    // on a ticked task: drawn faded
@@ -92,7 +93,7 @@ type RichEditLayout struct {
 // LayoutRich lays out e, measuring with measure (a font attribute, size
 // and text give a width in pt).
 func LayoutRich(e *document.RawElement, measure func(fontAttr string, size float32, s string) float32) RichLayout {
-	out, _ := layoutRich(e.Text(), e.Attr("font"), e.Float("size"), e.Float(document.WrapAttr), measure, false)
+	out, _ := layoutRich(e.Text(), e.Attr("font"), e.Float("size"), e.Float(document.WrapAttr), measure, e.Attr(document.UnderlineAttr) == "1", false)
 	return out
 }
 
@@ -100,7 +101,13 @@ func LayoutRich(e *document.RawElement, measure func(fontAttr string, size float
 // layout as LayoutRich, plus caret stops and lines mapped through the
 // hidden markers.
 func LayoutRichEdit(text, fontAttr string, size, wrap float32, measure func(fontAttr string, size float32, s string) float32) RichEditLayout {
-	_, ed := layoutRich(text, fontAttr, size, wrap, measure, true)
+	return LayoutRichEditWithUnderline(text, fontAttr, size, wrap, measure, false)
+}
+
+// LayoutRichEditWithUnderline is LayoutRichEdit with a box-wide underline
+// style in addition to any inline underline markers.
+func LayoutRichEditWithUnderline(text, fontAttr string, size, wrap float32, measure func(fontAttr string, size float32, s string) float32, underline bool) RichEditLayout {
+	_, ed := layoutRich(text, fontAttr, size, wrap, measure, underline, true)
 	return ed
 }
 
@@ -121,7 +128,7 @@ func lineStyle(kind document.LineKind, size float32) (float32, bool) {
 	return size, false
 }
 
-func layoutRich(text, fontAttr string, size, wrap float32, measure func(string, float32, string) float32, edit bool) (RichLayout, RichEditLayout) {
+func layoutRich(text, fontAttr string, size, wrap float32, measure func(string, float32, string) float32, boxUnderline, edit bool) (RichLayout, RichEditLayout) {
 	if size <= 0 {
 		size = 12
 	}
@@ -165,6 +172,7 @@ func layoutRich(text, fontAttr string, size, wrap float32, measure func(string, 
 		type word struct {
 			text         string
 			bold, italic bool
+			underline    bool
 			strike, code bool
 			link         string
 			rawStart     int
@@ -173,7 +181,7 @@ func layoutRich(text, fontAttr string, size, wrap float32, measure func(string, 
 		for _, sp := range line.Spans {
 			off := sp.Start
 			for _, w := range splitKeepSpaces(sp.Text) {
-				words = append(words, word{w, sp.Bold, sp.Italic, sp.Strike, sp.Code, sp.Link, off})
+				words = append(words, word{w, sp.Bold, sp.Italic, sp.Underline, sp.Strike, sp.Code, sp.Link, off})
 				off += len([]rune(w))
 			}
 		}
@@ -192,6 +200,7 @@ func layoutRich(text, fontAttr string, size, wrap float32, measure func(string, 
 		}
 		for _, w := range words {
 			wb := w.bold || lbold // a # title is bold however it is written
+			wu := w.underline || boxUnderline
 			a := attr(wb, w.italic)
 			if w.code {
 				a = FontAttr("Mono", boxBold || wb, boxItalic || w.italic)
@@ -213,10 +222,10 @@ func layoutRich(text, fontAttr string, size, wrap float32, measure func(string, 
 					continue // no space at the start of a wrapped line
 				}
 			}
-			if cur != nil && cur.Bold == wb && cur.Italic == w.italic && cur.Strike == w.strike && cur.Code == w.code && cur.Link == w.link {
+			if cur != nil && cur.Bold == wb && cur.Italic == w.italic && cur.Underline == wu && cur.Strike == w.strike && cur.Code == w.code && cur.Link == w.link {
 				cur.Text += w.text
 			} else {
-				out.Runs = append(out.Runs, RichRun{X: x, Y: y, Text: w.text, Bold: wb, Italic: w.italic, Strike: w.strike, Code: w.code, Link: w.link, Done: done, Size: lsize})
+				out.Runs = append(out.Runs, RichRun{X: x, Y: y, Text: w.text, Bold: wb, Italic: w.italic, Underline: wu, Strike: w.strike, Code: w.code, Link: w.link, Done: done, Size: lsize})
 				cur = &out.Runs[len(out.Runs)-1]
 			}
 			if edit {
@@ -408,7 +417,7 @@ type richEntry struct {
 
 // richLayout is e's layout for the screen, cached.
 func richLayout(e *document.RawElement) RichLayout {
-	key := e.Inner + "\x00" + e.Attr("font") + "\x00" + e.Attr("size") + "\x00" + e.Attr(document.WrapAttr)
+	key := e.Inner + "\x00" + e.Attr("font") + "\x00" + e.Attr("size") + "\x00" + e.Attr(document.WrapAttr) + "\x00" + e.Attr(document.UnderlineAttr)
 	richCache.Lock()
 	if c, ok := richCache.m[e]; ok && c.key == key {
 		richCache.Unlock()
@@ -484,7 +493,7 @@ func drawRichLayout(ops *op.Ops, lay RichLayout, size float32, fontAttr string, 
 			ly := r.Y + rlineh*0.52
 			paint.FillShape(ops, col, clip.Rect{Min: image.Pt(int(r.X), int(ly)), Max: image.Pt(int(r.X+w), int(ly+max(1, rsize*0.07)))}.Op())
 		}
-		if r.Link != "" { // links are underlined
+		if r.Underline || r.Link != "" { // explicit underline and links
 			w := MeasureLine(fa, rsize, r.Text)
 			ly := r.Y + rlineh*0.88
 			paint.FillShape(ops, col, clip.Rect{Min: image.Pt(int(r.X), int(ly)), Max: image.Pt(int(r.X+w), int(ly+max(1, rsize*0.06)))}.Op())
@@ -641,9 +650,10 @@ func (c *Canvas) drawTextBoxDrag(ops *op.Ops, p *document.Page) {
 	paint.FillShape(ops, Accent, clip.Stroke{Path: path.End(), Width: 1.2 / c.scale}.Op())
 }
 
-// FormatText formats the text being typed. "bold" and "italic" wrap the
-// selected words in their markers, or unwrap them (false when no words
-// are selected: the caller styles the whole box instead); "bullet" and
+// FormatText formats the text being typed. "bold", "italic" and
+// "underline" wrap the selected words in their markers, or unwrap them
+// (false when no words are selected: the caller styles the whole box instead);
+// "bullet" and
 // "task" put their marker at the start of the selected lines, or take it
 // off when they all have it.
 func (c *Canvas) FormatText(kind string) bool {
@@ -658,7 +668,7 @@ func (c *Canvas) FormatText(kind string) bool {
 	}
 	s, e = max(0, min(s, len(r))), max(0, min(e, len(r)))
 	switch kind {
-	case "bold", "italic":
+	case "bold", "italic", "underline":
 		if s == e {
 			return false
 		}
@@ -725,22 +735,29 @@ type richChar struct {
 	sp  document.RichSpan
 }
 
-// formatRichSelection applies bold or italic to the visible text selected
-// by [s,e) in text. If all of it already has the style it is removed;
+// formatRichSelection applies bold, italic or underline to the visible text
+// selected by [s,e) in text. If all of it already has the style it is removed;
 // mixed styles are normalized to all styled rather than wrapped in nested
 // markers. It returns the new text and selection range.
 func formatRichSelection(text string, s, e int, kind string) (string, int, int, bool) {
 	lines := document.ParseRichPos(text)
 	hasStyle := func(sp document.RichSpan) bool {
-		if kind == "italic" {
+		switch kind {
+		case "italic":
 			return sp.Italic
+		case "underline":
+			return sp.Underline
+		default:
+			return sp.Bold
 		}
-		return sp.Bold
 	}
 	setStyle := func(sp document.RichSpan, on bool) document.RichSpan {
-		if kind == "italic" {
+		switch kind {
+		case "italic":
 			sp.Italic = on
-		} else {
+		case "underline":
+			sp.Underline = on
+		default:
 			sp.Bold = on
 		}
 		return sp
@@ -846,7 +863,7 @@ func formatRichSelection(text string, s, e int, kind string) (string, int, int, 
 
 // sameRichStyle compares two spans' style (ignoring their text).
 func sameRichStyle(a, b document.RichSpan) bool {
-	return a.Bold == b.Bold && a.Italic == b.Italic && a.Strike == b.Strike && a.Code == b.Code && a.Link == b.Link
+	return a.Bold == b.Bold && a.Italic == b.Italic && a.Underline == b.Underline && a.Strike == b.Strike && a.Code == b.Code && a.Link == b.Link
 }
 
 // emitRichRun writes a run of adjacent visible runes in canonical marker
@@ -897,7 +914,7 @@ func emitRichStyled(out *[]rune, run []richChar, st document.RichSpan, mapping m
 	if len(run) == 0 {
 		return
 	}
-	emph := st.Bold || st.Italic || st.Strike
+	emph := st.Bold || st.Italic || st.Underline || st.Strike
 	if emph && !st.Code {
 		lead := 0
 		for lead < len(run) && unicode.IsSpace(run[lead].r) {
@@ -941,6 +958,11 @@ func emitRichWrapped(out *[]rune, run []richChar, st document.RichSpan, mapping 
 		st.Italic = false
 		emitRichWrapped(out, run, st, mapping)
 		*out = append(*out, '*')
+	case st.Underline:
+		*out = append(*out, '_', '_')
+		st.Underline = false
+		emitRichWrapped(out, run, st, mapping)
+		*out = append(*out, '_', '_')
 	case st.Code:
 		var b strings.Builder
 		for _, c := range run {

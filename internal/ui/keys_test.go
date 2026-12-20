@@ -399,6 +399,11 @@ func TestFormatTextAndPeekAndDelay(t *testing.T) {
 	if k.cv.TextItalic == italic {
 		t.Error("formatText didn't toggle italic")
 	}
+	underline := k.cv.TextUnderline
+	k.formatText("underline")
+	if k.cv.TextUnderline == underline {
+		t.Error("formatText didn't toggle underline")
+	}
 	// The peek shortcut is a real, rebindable action.
 	if def := defaultKey(actPeek); def != kb(kSC, ".") {
 		t.Errorf("peek default: %v", def)

@@ -88,6 +88,34 @@ func TestLayoutRichExtras(t *testing.T) {
 	}
 }
 
+func TestLayoutRichUnderline(t *testing.T) {
+	e := richBox("plain __under__ **bold __both__**", 0)
+	lay := LayoutRich(e, MeasureLine)
+	var under, both bool
+	for _, r := range lay.Runs {
+		if strings.Contains(r.Text, "__") {
+			t.Fatalf("underline marker was drawn: %q", r.Text)
+		}
+		if strings.Contains(r.Text, "under") && r.Underline {
+			under = true
+		}
+		if strings.Contains(r.Text, "both") && r.Underline && r.Bold {
+			both = true
+		}
+	}
+	if !under || !both {
+		t.Fatalf("underline styles lost: %+v", lay.Runs)
+	}
+
+	// The box-wide default underlines every run, including plain text.
+	e.SetAttr(document.UnderlineAttr, "1")
+	for _, r := range LayoutRich(e, MeasureLine).Runs {
+		if !r.Underline {
+			t.Errorf("box-wide underline missing from %q", r.Text)
+		}
+	}
+}
+
 // Clicking bold or italic on a mixed selection makes all of the visible
 // selection bold/italic rather than wrapping the markers; clicking again
 // removes it. The surrounding lines and list prefixes stay as they were.
@@ -141,6 +169,20 @@ func TestFormatTextMixedStyles(t *testing.T) {
 	set(linked, len([]rune(linked))-5, len([]rune(linked)))
 	if !c.FormatText("bold") || c.editor.Text() != "[**bold** link]("+url+") **plain**" {
 		t.Fatalf("bold beside a link: %q", c.editor.Text())
+	}
+
+	// Underline uses the same selection and toggle behavior as bold/italic.
+	set("a plain", 2, 7)
+	if !c.FormatText("underline") || c.editor.Text() != "a __plain__" {
+		t.Fatalf("underline on: %q", c.editor.Text())
+	}
+	c.FormatText("underline")
+	if got := c.editor.Text(); got != "a plain" {
+		t.Fatalf("underline off: %q", got)
+	}
+	set("**bold**", 0, len([]rune("**bold**")))
+	if !c.FormatText("underline") || c.editor.Text() != "**__bold__**" {
+		t.Fatalf("underline with bold: %q", c.editor.Text())
 	}
 }
 

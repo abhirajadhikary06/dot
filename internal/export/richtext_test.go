@@ -59,7 +59,7 @@ func TestRichTextExports(t *testing.T) {
 // in accent with an underline, and strikethrough drawn (and no markers).
 func TestRichExtrasExports(t *testing.T) {
 	url := "https://example.com"
-	e := document.NewText(f32.Pt(50, 60), 14, document.Black, "~~gone~~ `code` [site]("+url+")")
+	e := document.NewText(f32.Pt(50, 60), 14, document.Black, "~~gone~~ `code` [site]("+url+") __under__")
 	e.SetAttr(document.RichAttr, "1")
 	d := document.New()
 	d.Pages[0].TopLayer().Items = []document.Item{e}
@@ -69,7 +69,7 @@ func TestRichExtrasExports(t *testing.T) {
 	}
 	content := inflated(buf.Bytes())
 	word := func(w string) string { return "(" + pdfString(w) + ") Tj" }
-	for _, w := range []string{"gone", "code", "site"} {
+	for _, w := range []string{"gone", "code", "site", "under"} {
 		if !strings.Contains(content, word(w)) {
 			t.Fatalf("the PDF lacks the word %q", w)
 		}
@@ -77,7 +77,7 @@ func TestRichExtrasExports(t *testing.T) {
 	if !strings.Contains(content, "/F8 14 Tf") { // Courier, for inline code
 		t.Error("the PDF does not set inline code in the Mono/Courier face")
 	}
-	if strings.Contains(content, pdfString("~~")) || strings.Contains(content, pdfString("`")) || strings.Contains(content, pdfString("](")) {
+	if strings.Contains(content, pdfString("~~")) || strings.Contains(content, pdfString("`")) || strings.Contains(content, pdfString("](")) || strings.Contains(content, pdfString("__")) {
 		t.Error("the PDF shows markdown markers")
 	}
 	svg, err := ItemsSVG([]document.Item{e})
@@ -85,12 +85,12 @@ func TestRichExtrasExports(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(svg)
-	for _, want := range []string{`font-family="Mono"`, `text-decoration="line-through"`, `text-decoration="underline"`, ">code<", ">site<", ">gone<"} {
+	for _, want := range []string{`font-family="Mono"`, `text-decoration="line-through"`, `text-decoration="underline"`, ">code<", ">site<", ">gone<", ">under<"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("the SVG lacks %s", want)
 		}
 	}
-	if strings.Contains(s, "~~") || strings.Contains(s, "](http") || strings.Contains(s, "`code`") {
+	if strings.Contains(s, "~~") || strings.Contains(s, "](http") || strings.Contains(s, "`code`") || strings.Contains(s, "__") {
 		t.Error("the SVG shows markdown markers")
 	}
 }

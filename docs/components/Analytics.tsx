@@ -61,7 +61,7 @@ export default function Analytics() {
           <span className="eyebrow">Analytics</span>
           <h2 className="h2">Watch the hours<br /><span className="grad-text">add up.</span></h2>
           <p className="lead">
-            dot! keeps a private dashboard of your writing: time today and this week, streaks, the pens you reach for, and 53 badges to earn.
+            dot! keeps a private dashboard of your writing: time today and this week, streaks, the pens you reach for, and 58 badges to earn.
             It lives on your computer; sign in only if you want it on the Leaderboard.
           </p>
         </Reveal>
@@ -87,7 +87,7 @@ export default function Analytics() {
                   </div>
                   <div style={{ flex: "1 1 260px" }}>
                     <div style={{ fontSize: "clamp(28px, 4vw, 40px)", fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.05 }}>Analytics</div>
-                    <div style={{ color: "var(--muted)", fontSize: 14 }}>Counting since 2 Dec 2026 · 16 of 53 badges earned</div>
+                    <div style={{ color: "var(--muted)", fontSize: 14 }}>Counting since 2 Dec 2026 · 16 of 58 badges earned</div>
                     <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8, flexWrap: "wrap" }}>
                       <span style={{ color: "#f0abfc", fontSize: 13.5 }}>Level 8 · Scholar</span>
                       <div style={{ width: 220, maxWidth: "50vw", height: 8, borderRadius: 4, background: "rgba(255,255,255,.1)", overflow: "hidden" }}>
@@ -180,7 +180,7 @@ export default function Analytics() {
               {/* badges */}
               <div style={{ display: "flex", alignItems: "baseline", gap: 12, margin: "26px 0 12px" }}>
                 <strong style={{ fontSize: 22 }}>Badges</strong>
-                <span style={{ color: "var(--muted)", fontSize: 13 }}>16 of 53 earned · hover one</span>
+                <span style={{ color: "var(--muted)", fontSize: 13 }}>16 of 58 earned · hover one</span>
               </div>
               <div className="badges">
                 {BADGES.map((b, i) => {

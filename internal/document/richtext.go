@@ -9,7 +9,7 @@ import (
 // RichAttr, and its text is read with a few markers, written as people
 // write them in chat apps and markdown:
 //
-//	**bold**   *italic*   ***both***
+//	**bold**   *italic*   ***both***   __underline__
 //	~~strikethrough~~   `inline code`   [text](url)
 //	- a bullet      (or "* " or "• ")
 //	[ ] a task      [x] a task done
@@ -21,8 +21,9 @@ import (
 // shown exactly as written.
 
 const (
-	RichAttr = "inkRich"
-	WrapAttr = "inkWrap"
+	RichAttr      = "inkRich"
+	WrapAttr      = "inkWrap"
+	UnderlineAttr = "inkUnderline"
 )
 
 // IsRich reports whether e is a formatted text box.
@@ -44,6 +45,7 @@ const (
 type RichSpan struct {
 	Text         string
 	Bold, Italic bool
+	Underline    bool
 	Strike, Code bool
 	Link         string
 }
@@ -183,7 +185,7 @@ func parseSpansPos(s string) []RichSpanPos {
 
 // richState is the inline style open at a point while parsing.
 type richState struct {
-	bold, italic, strike bool
+	bold, italic, underline, strike bool
 }
 
 // parseRange parses r[start:end] into spans, appending them to out. link is
@@ -194,7 +196,7 @@ func parseRange(r []rune, start, end int, st richState, link string, out *[]Rich
 	flush := func(at int) {
 		if cur.Len() > 0 {
 			*out = append(*out, RichSpanPos{
-				RichSpan: RichSpan{Text: cur.String(), Bold: st.bold, Italic: st.italic, Strike: st.strike, Link: link},
+				RichSpan: RichSpan{Text: cur.String(), Bold: st.bold, Italic: st.italic, Underline: st.underline, Strike: st.strike, Link: link},
 				Start:    curStart, End: at,
 			})
 			cur.Reset()
@@ -277,7 +279,7 @@ func parseRange(r []rune, start, end int, st richState, link string, out *[]Rich
 				if ce > cs {
 					flush(i)
 					*out = append(*out, RichSpanPos{
-						RichSpan: RichSpan{Text: string(r[cs:ce]), Bold: st.bold, Italic: st.italic, Strike: st.strike, Code: true, Link: link},
+						RichSpan: RichSpan{Text: string(r[cs:ce]), Bold: st.bold, Italic: st.italic, Underline: st.underline, Strike: st.strike, Code: true, Link: link},
 						Start:    cs, End: ce,
 					})
 					i = close + n
@@ -303,6 +305,27 @@ func parseRange(r []rune, start, end int, st richState, link string, out *[]Rich
 			}
 			write(i)
 			i++
+		case '_':
+			L := runLen(i, '_')
+			consumed := 0
+			for consumed < L {
+				pos, rem := i+consumed, L-consumed
+				closeOK := canClose(pos)
+				switch {
+				case st.underline && rem >= 2 && closeOK:
+					flush(pos)
+					st.underline = false
+					consumed += 2
+				case !st.underline && rem >= 2 && canOpen(pos, 2) && hasClose(pos, 2, '_'):
+					flush(pos)
+					st.underline = true
+					consumed += 2
+				default:
+					write(pos)
+					consumed++
+				}
+			}
+			i += L
 		case '*':
 			L := runLen(i, '*')
 			consumed := 0

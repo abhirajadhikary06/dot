@@ -1,6 +1,7 @@
 package stats
 
 import (
+	"image/color"
 	"os"
 	"path/filepath"
 	"testing"
@@ -193,6 +194,46 @@ func TestBadgesEarned(t *testing.T) {
 	}
 	if !got["pages-10"] || !got["pages-100"] || got["pages-1000"] {
 		t.Errorf("library badges: %v", got)
+	}
+}
+
+func TestAdditionalShapeColorAndTextBadges(t *testing.T) {
+	_, notes := setup(t)
+	Open(notes)
+	for range 100 {
+		Count("shape")
+	}
+	for range 500 {
+		Count("text")
+	}
+	palette := []color.NRGBA{
+		{R: 0x10, A: 0xff}, {R: 0x20, A: 0xff}, {R: 0x30, A: 0xff},
+		{R: 0x40, A: 0xff}, {R: 0x50, A: 0xff}, {R: 0x60, A: 0xff},
+		{R: 0x70, A: 0xff}, {R: 0x80, A: 0xff}, {R: 0x90, A: 0xff},
+		{R: 0xa0, A: 0xff},
+	}
+	for _, c := range palette[:4] {
+		Color(c)
+	}
+	if _, ok := Snapshot().Badges["palette-explorer"]; ok {
+		t.Fatal("palette explorer earned before five colours")
+	}
+	for _, c := range palette[4:] {
+		Color(c)
+	}
+	// A different alpha is the same colour for this badge.
+	Color(color.NRGBA{R: 0x10, A: 1})
+	if got := colorsUsed(Snapshot(), Summary{}); got != 10 {
+		t.Fatalf("distinct colours = %d, want 10", got)
+	}
+	got := map[string]bool{}
+	for _, b := range TakeEarned() {
+		got[b.ID] = true
+	}
+	for _, id := range []string{"shape-designer", "palette-explorer", "palette-master", "typist-pro", "word-artist"} {
+		if !got[id] {
+			t.Errorf("badge %s was not earned; got %v", id, got)
+		}
 	}
 }
 

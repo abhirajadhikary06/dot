@@ -535,6 +535,8 @@ type App struct {
 	customW, customH                                                 widget.Editor
 	thumbs, setupList, styleList                                     widget.List
 	thumbClicks                                                      []widget.Clickable
+
+	underlineBtn, fmtUnderline widget.Clickable // underline next to bold and italic
 }
 
 // Options connect a window to the rest of the app.
@@ -703,7 +705,7 @@ func (a *App) applySettings() {
 	} else {
 		cv.TextFont = "Sans"
 	}
-	cv.TextBold, cv.TextItalic = s.TextBold, s.TextItalic
+	cv.TextBold, cv.TextItalic, cv.TextUnderline = s.TextBold, s.TextItalic, s.TextUnderline
 	cv.LineStyle, cv.FillColor = s.LineStyle, nrgba(s.FillColor)
 	a.showPages = s.ShowPages
 	cv.Sketch, cv.ShapeCorner = s.Sketch, max(0, min(1, s.ShapeCorner))
@@ -727,7 +729,7 @@ func (a *App) collectSettings() settings.Settings {
 	s.HighlightSnap, s.PenCrosshair = cv.HighlightSnap, cv.PenCrosshair
 	s.EraserRadius, s.EraserMode = cv.EraserRadius, int(cv.EraserMode)
 	s.ShapeKind, s.TextSize, s.ShowPages = int(cv.ShapeKind), cv.TextSize, a.showPages
-	s.TextFont, s.TextBold, s.TextItalic = cv.TextFont, cv.TextBold, cv.TextItalic
+	s.TextFont, s.TextBold, s.TextItalic, s.TextUnderline = cv.TextFont, cv.TextBold, cv.TextItalic, cv.TextUnderline
 	s.LineStyle, s.FillColor = cv.LineStyle, arr(cv.FillColor)
 	s.Sketch, s.ShapeCorner = cv.Sketch, cv.ShapeCorner
 	s.Keys = keyChanges()

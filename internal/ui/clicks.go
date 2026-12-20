@@ -332,8 +332,8 @@ func (a *App) handleClicks(gtx C) {
 	if !cv.Editing() || !cv.TypingActive() {
 		a.fmtPeek = false
 	}
-	// B and I while typing: the selected words if there are some (marked
-	// **bold**, *italic*), else the whole box, as before.
+	// B, I and U while typing: the selected words if there are some (marked
+	// **bold**, *italic*, __underline__), else the whole box, as before.
 	if a.boldBtn.Clicked(gtx) || a.fmtBold.Clicked(gtx) {
 		a.fmtMoreOpen = false
 		a.formatText("bold")
@@ -341,6 +341,10 @@ func (a *App) handleClicks(gtx C) {
 	if a.italicBtn.Clicked(gtx) || a.fmtItalic.Clicked(gtx) {
 		a.fmtMoreOpen = false
 		a.formatText("italic")
+	}
+	if a.underlineBtn.Clicked(gtx) || a.fmtUnderline.Clicked(gtx) {
+		a.fmtMoreOpen = false
+		a.formatText("underline")
 	}
 	if a.fmtList.Clicked(gtx) {
 		cv.FormatText("bullet")

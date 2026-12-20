@@ -44,7 +44,7 @@ func TestFontDropdownSnapshot(t *testing.T) {
 	paint.FillShape(&ops, cSurface, clip.Rect{Max: image.Pt(w, h)}.Op())
 	layout.UniformInset(10).Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = image.Point{}
-		return pill(gtx, a.fontRow(&a.fmtFont, &a.fmtBold, &a.fmtItalic))
+		return pill(gtx, a.fontRow(&a.fmtFont, &a.fmtBold, &a.fmtItalic, &a.fmtUnderline))
 	})
 	win.Frame(&ops)
 	img := image.NewRGBA(image.Rect(0, 0, w, h))

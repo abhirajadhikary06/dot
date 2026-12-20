@@ -81,6 +81,25 @@ func TestParseRichExtras(t *testing.T) {
 	}
 }
 
+func TestParseRichUnderline(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want []RichSpan
+	}{
+		{in: "__under__", want: []RichSpan{{Text: "under", Underline: true}}},
+		{in: "a __under__ word", want: []RichSpan{{Text: "a "}, {Text: "under", Underline: true}, {Text: " word"}}},
+		{in: "__under **bold**__", want: []RichSpan{{Text: "under ", Underline: true}, {Text: "bold", Bold: true, Underline: true}}},
+		{in: "**bold __under__**", want: []RichSpan{{Text: "bold ", Bold: true}, {Text: "under", Bold: true, Underline: true}}},
+		{in: "__not closed", want: []RichSpan{{Text: "__not closed"}}},
+		{in: "snake_case", want: []RichSpan{{Text: "snake_case"}}},
+	} {
+		got := ParseRich(tc.in)[0].Spans
+		if !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%q: %+v, want %+v", tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestContinueMarker(t *testing.T) {
 	for _, c := range []struct {
 		line   string

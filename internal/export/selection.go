@@ -194,7 +194,7 @@ func svgRich(s *strings.Builder, e *document.RawElement, size float32) {
 		if r.Done || r.Strike {
 			decors = append(decors, "line-through")
 		}
-		if r.Link != "" {
+		if r.Underline || r.Link != "" {
 			decors = append(decors, "underline")
 		}
 		if len(decors) > 0 {

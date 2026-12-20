@@ -151,11 +151,12 @@ type Canvas struct {
 	LineStyle string
 	// FillColor fills new shapes and is what the Fill tool pours;
 	// A == 0 means "no fill" (the Fill tool then removes fills).
-	FillColor  color.NRGBA
-	TextSize   float32
-	TextFont   string // "Sans", "Serif", "Mono"
-	TextBold   bool
-	TextItalic bool
+	FillColor     color.NRGBA
+	TextSize      float32
+	TextFont      string // "Sans", "Serif", "Mono"
+	TextBold      bool
+	TextItalic    bool
+	TextUnderline bool
 	// SelectBox makes the Select tool drag out a rectangle (like most
 	// apps) instead of a free-hand lasso.
 	SelectBox bool

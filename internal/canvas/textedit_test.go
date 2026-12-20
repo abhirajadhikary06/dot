@@ -361,6 +361,55 @@ func TestRichHeadingsAndSlash(t *testing.T) {
 	if c.editor.Text() != "/" {
 		t.Errorf("closing the menu changed the text: %q", c.editor.Text())
 	}
+
+	// The command menu is available after existing text and on later lines,
+	// not only when the whole line is a single slash.
+	for _, tc := range []struct {
+		name, text, want string
+		caret, choice    int
+	}{
+		{name: "after text", text: "hello/", want: "# hello", caret: 6, choice: 0},
+		{name: "later line", text: "first\nsecond/", want: "first\n- second", caret: 13, choice: 3},
+		{name: "replace marker", text: "- item/", want: "# item", caret: 7, choice: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			set(tc.text, tc.caret)
+			if !c.SlashOpen() {
+				t.Fatalf("the / menu didn't open for %q", tc.text)
+			}
+			c.chooseSlash(c.editing, tc.choice)
+			if got := c.editor.Text(); got != tc.want {
+				t.Errorf("choice for %q: %q, want %q", tc.text, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestUnderlineDefaultText(t *testing.T) {
+	c, _ := addPageCanvas(t)
+	c.SetTextUnderline(true)
+	page := c.Doc.Pages[0]
+	c.startText(page, f32.Pt(100, 100))
+	c.editor.SetText("hello")
+	c.commitText()
+
+	var e *document.RawElement
+	for _, it := range page.TopLayer().Items {
+		if r, ok := it.(*document.RawElement); ok && r.Text() == "hello" {
+			e = r
+		}
+	}
+	if e == nil {
+		t.Fatal("committed text box not found")
+	}
+	if got := e.Attr(document.UnderlineAttr); got != "1" {
+		t.Fatalf("underline attribute = %q, want 1", got)
+	}
+	for _, r := range LayoutRich(e, MeasureLine).Runs {
+		if !r.Underline {
+			t.Errorf("default underline missing from %q", r.Text)
+		}
+	}
 }
 
 func TestEditorSelectAllUndoAndDelay(t *testing.T) {

@@ -436,7 +436,7 @@ func (pw *pdfWriter) richOps(b *bytes.Buffer, e *document.RawElement, size float
 		if r.Done || r.Strike { // struck through
 			fmt.Fprintf(b, "%s rg %s %s %s %s re f\n", rgb(col), f(x+r.X), f(y+r.Y+rlineh*0.52), f(w), f(max(1, rsize*0.07)))
 		}
-		if r.Link != "" { // links are underlined
+		if r.Underline || r.Link != "" { // explicit underline and links
 			fmt.Fprintf(b, "%s rg %s %s %s %s re f\n", rgb(col), f(x+r.X), f(y+r.Y+rlineh*0.88), f(w), f(max(1, rsize*0.06)))
 		}
 		b.WriteString("Q\n")

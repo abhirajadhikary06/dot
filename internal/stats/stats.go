@@ -43,7 +43,7 @@ type Data struct {
 	Hours [24]int64 `json:"hours"`
 	// Counts are events: "stroke", "pen.Fountain", "highlight", "shape",
 	// "text", "erase", "lasso", "fill", "laser", "page.add",
-	// "notebook.new", "pdf.open", "export".
+	// "notebook.new", "pdf.open", "export", and "color.<RGB>" for palette use.
 	Counts map[string]int64 `json:"counts"`
 	// Peaks are the largest values seen of things that can also go down,
 	// like how many notebooks and pages are in the library.

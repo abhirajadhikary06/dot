@@ -30,6 +30,7 @@ type Settings struct {
 	TextFont      string
 	TextBold      bool
 	TextItalic    bool
+	TextUnderline bool
 	LineStyle     string
 	FillColor     [4]uint8
 	ShowPages     bool

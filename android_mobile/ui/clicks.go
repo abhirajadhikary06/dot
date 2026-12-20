@@ -308,6 +308,11 @@ func (a *App) handleClicks(gtx C) {
 		italic = !italic
 		restyle()
 	}
+	if a.underlineBtn.Clicked(gtx) || a.fmtUnderline.Clicked(gtx) {
+		if !cv.FormatText("underline") {
+			cv.SetTextUnderline(!cv.UnderlineActive())
+		}
+	}
 	if a.fmtSmaller.Clicked(gtx) {
 		size = max(6, size-2)
 		restyle()

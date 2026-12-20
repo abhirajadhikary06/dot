@@ -334,6 +334,7 @@ func (c *Canvas) release(gtx layout.Context, e pointer.Event) {
 		c.History.Do(c.Doc, &document.AddItem{Page: c.gPage, Layer: c.gPage.TopLayer(), Item: c.live})
 		c.appendItem(c.gPage, c.live)
 		stats.Count("stroke")
+		stats.Color(c.live.Color)
 		if c.live.Tool == document.ToolHighlighter {
 			stats.Count("highlight")
 		} else if int(c.PenStyle) < len(ink.StyleNames) {
@@ -344,6 +345,8 @@ func (c *Canvas) release(gtx layout.Context, e pointer.Event) {
 			c.History.Do(c.Doc, &document.AddItem{Page: c.gPage, Layer: c.gPage.TopLayer(), Item: c.live})
 			c.appendItem(c.gPage, c.live)
 			stats.Count("shape")
+			stats.Color(c.live.Color)
+			stats.Color(c.live.Fill)
 			// Select it, so it can be resized, bent or restyled right away.
 			c.sel = newSelection(c.gPage, []selItem{{c.gPage.TopLayer(), c.live}})
 		}
@@ -1078,6 +1081,7 @@ func (c *Canvas) RecolorSelection(col color.NRGBA) bool {
 	}
 	if len(batch) > 0 {
 		c.History.Do(c.Doc, batch)
+		stats.Color(col)
 	}
 	return true
 }
@@ -1181,8 +1185,9 @@ type textEdit struct {
 	center  f32.Point
 	boxW    float32
 	// rich: a formatted box (bold, lists, tasks); wrap: its width, or 0.
-	rich bool
-	wrap float32
+	rich      bool
+	underline bool // box-wide underline, separate from inline __ markers
+	wrap      float32
 	// cell: typing in a table's cell (table.go).
 	cell *cellEdit
 	// live rich editing: layout cache, caret blink, and pointer selection.
@@ -1208,7 +1213,7 @@ func (c *Canvas) startText(page *document.Page, pt f32.Point) {
 		return
 	}
 	te := &textEdit{page: page, size: c.TextSize, color: c.PenColor, layer: page.TopLayer(), focus: true,
-		family: c.TextFont, bold: c.TextBold, italic: c.TextItalic, rich: true}
+		family: c.TextFont, bold: c.TextBold, italic: c.TextItalic, underline: c.TextUnderline, rich: true}
 	c.typedAt = time.Time{}
 	for li := len(page.Layers) - 1; li >= 0 && te.old == nil; li-- {
 		l := page.Layers[li]
@@ -1227,6 +1232,7 @@ func (c *Canvas) startText(page *document.Page, pt f32.Point) {
 		te.pos = f32.Pt(te.old.Float("x"), te.old.Float("y"))
 		te.size, te.color = te.old.Float("size"), te.old.Color()
 		te.family, te.bold, te.italic = ParseFont(te.old.Attr("font"))
+		te.underline = te.old.Attr(document.UnderlineAttr) == "1"
 		te.rich, te.wrap = document.IsRich(te.old), te.old.Float(document.WrapAttr)
 		if te.old.Attr("inkBg") != "" {
 			w, h := measureText(te.old.Attr("font"), te.size, te.old.Text())
@@ -1316,6 +1322,24 @@ func (c *Canvas) SetTextStyle(family string, bold, italic bool, size float32, co
 	}
 }
 
+// SetTextUnderline changes the box-wide underline style for new text and
+// for the rich text box being edited. Inline __ markers are left untouched.
+func (c *Canvas) SetTextUnderline(on bool) {
+	c.TextUnderline = on
+	if te := c.editing; te != nil {
+		te.underline = on
+		te.focus = true
+	}
+}
+
+// UnderlineActive reports the box-wide underline state in effect.
+func (c *Canvas) UnderlineActive() bool {
+	if te := c.editing; te != nil {
+		return te.underline
+	}
+	return c.TextUnderline
+}
+
 // TextPreset is a named text style for new and edited text: a title,
 // subtitle or paragraph.
 type TextPreset struct {
@@ -1343,6 +1367,14 @@ func (c *Canvas) TextStyle() (family string, bold, italic bool, size float32, co
 // FinishText commits the text being edited, if any.
 func (c *Canvas) FinishText() { c.commitText() }
 
+func setUnderlineAttr(el *document.RawElement, on bool) {
+	if on {
+		el.SetAttr(document.UnderlineAttr, "1")
+	} else {
+		el.DelAttr(document.UnderlineAttr)
+	}
+}
+
 func (c *Canvas) commitText() {
 	te := c.editing
 	c.editing = nil
@@ -1360,13 +1392,17 @@ func (c *Canvas) commitText() {
 		delete(c.skip, te.old)
 		te.page.Touch()
 		o := te.old
+		sameUnderline := te.underline == (o.Attr(document.UnderlineAttr) == "1")
 		if txt == o.Text() && fontAttr == o.Attr("font") && te.size == o.Float("size") && te.color == o.Color() &&
-			te.rich == document.IsRich(o) {
+			te.rich == document.IsRich(o) && sameUnderline {
 			return
 		}
 		var repl []document.Item
 		if n := c.textNow(te); n != nil {
 			repl = append(repl, n)
+		}
+		if txt != "" {
+			stats.Color(te.color)
 		}
 		c.History.Do(c.Doc, &document.Splice{Page: te.page, Layer: te.layer, Old: te.old, New: repl})
 		return
@@ -1374,6 +1410,7 @@ func (c *Canvas) commitText() {
 	if n := c.textNow(te); n != nil {
 		c.History.Do(c.Doc, &document.AddItem{Page: te.page, Layer: te.layer, Item: n})
 		stats.Count("text")
+		stats.Color(te.color)
 	}
 }
 
@@ -1397,6 +1434,7 @@ func (c *Canvas) textNow(te *textEdit) document.Item {
 			n.SetAttr("font", fontAttr)
 			n.SetAttr("size", document.FormatNum(te.size))
 			n.SetAttr("color", document.ColorString(te.color))
+			setUnderlineAttr(n, te.rich && te.underline)
 			if te.rich {
 				n.SetAttr(document.RichAttr, "1")
 			}
@@ -1427,6 +1465,7 @@ func (c *Canvas) textNow(te *textEdit) document.Item {
 		}
 		if te.rich {
 			el.SetAttr(document.RichAttr, "1")
+			setUnderlineAttr(el, te.underline)
 			if te.wrap > 0 {
 				el.SetAttr(document.WrapAttr, document.FormatNum(te.wrap))
 			}
@@ -1544,6 +1583,7 @@ func (c *Canvas) pour(page *document.Page, pt f32.Point) {
 			n := s.Clone()
 			n.Fill = c.FillColor
 			c.History.Do(c.Doc, &document.Splice{Page: page, Layer: l, Old: s, New: []document.Item{n}})
+			stats.Color(c.FillColor)
 			return
 		}
 	}
@@ -1568,6 +1608,7 @@ func (c *Canvas) RefillSelection(fill color.NRGBA) bool {
 	}
 	if len(batch) > 0 {
 		c.History.Do(c.Doc, batch)
+		stats.Color(fill)
 	}
 	return true
 }
