@@ -365,16 +365,23 @@ func (c *Canvas) richEditorPointer(gtx layout.Context, te *textEdit, at f32.Poin
 	}
 }
 
-// drawRichSyntaxTip draws the small syntax onboarding tip below an empty
+// drawRichSyntaxTip draws the syntax onboarding tip below an empty
 // rich text box.
 func (c *Canvas) drawRichSyntaxTip(gtx layout.Context, te *textEdit, at f32.Point, dispH float32) {
-	tipPx := float32(gtx.Dp(11))
+	tipPx := float32(gtx.Dp(13))
 	size := unit.Sp(tipPx / gtx.Metric.PxPerSp)
 	sh := Shaper()
 	font := GioFont("Sans", false, false)
 
+	isDark := document.IsDark(te.page.Background.Color)
+	// Fully opaque, adaptive text color for readability.
+	tipFg := color.NRGBA{0x3a, 0x3a, 0x40, 0xff}
+	if isDark {
+		tipFg = color.NRGBA{0xd8, 0xd8, 0xe0, 0xff}
+	}
+
 	cm := op.Record(gtx.Ops)
-	paint.ColorOp{Color: richHintColor}.Add(gtx.Ops)
+	paint.ColorOp{Color: tipFg}.Add(gtx.Ops)
 	col := cm.Stop()
 	lgtx := layout.Context{
 		Ops:         gtx.Ops,
@@ -382,26 +389,36 @@ func (c *Canvas) drawRichSyntaxTip(gtx layout.Context, te *textEdit, at f32.Poin
 		Constraints: layout.Constraints{Max: image.Pt(1<<20, 1<<20)},
 	}
 	m := op.Record(gtx.Ops)
-	dims := widget.Label{LineHeightScale: 1}.Layout(lgtx, sh, font, size, richSyntaxTip, col)
+	dims := widget.Label{LineHeightScale: 1.2}.Layout(lgtx, sh, font, size, richSyntaxTip, col)
 	call := m.Stop()
 
-	padX, padY := gtx.Dp(6), gtx.Dp(3)
+	padX, padY := gtx.Dp(10), gtx.Dp(6)
 	w, h := dims.Size.X+2*padX, dims.Size.Y+2*padY
 	x := int(at.X)
-	y := int(at.Y + dispH*c.scale + float32(gtx.Dp(6)))
+	y := int(at.Y + dispH*c.scale + float32(gtx.Dp(8)))
 	if x+w > c.view.X-gtx.Dp(4) {
 		x = max(gtx.Dp(4), c.view.X-w-gtx.Dp(4))
 	}
 	if y+h > c.view.Y-gtx.Dp(4) {
-		y = int(at.Y) - h - gtx.Dp(6)
+		y = int(at.Y) - h - gtx.Dp(8)
 	}
 	y = max(gtx.Dp(4), y)
-	tipBg := color.NRGBA{0x00, 0x00, 0x00, 0x0a}
-	if document.IsDark(te.page.Background.Color) {
-		tipBg = color.NRGBA{0xff, 0xff, 0xff, 0x14}
+	// More visible background with a subtle border.
+	tipBg := color.NRGBA{0x00, 0x00, 0x00, 0x1a}
+	tipBorder := color.NRGBA{0x00, 0x00, 0x00, 0x2a}
+	if isDark {
+		tipBg = color.NRGBA{0xff, 0xff, 0xff, 0x20}
+		tipBorder = color.NRGBA{0xff, 0xff, 0xff, 0x30}
 	}
+	rect := image.Rect(0, 0, w, h)
 	off := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
-	paint.FillShape(gtx.Ops, tipBg, clip.UniformRRect(image.Rect(0, 0, w, h), gtx.Dp(5)).Op(gtx.Ops))
+	// Background
+	paint.FillShape(gtx.Ops, tipBg, clip.UniformRRect(rect, gtx.Dp(6)).Op(gtx.Ops))
+	// Border
+	paint.FillShape(gtx.Ops, tipBorder, clip.Stroke{
+		Path:  clip.UniformRRect(rect, gtx.Dp(6)).Path(gtx.Ops),
+		Width: float32(gtx.Dp(1)),
+	}.Op())
 	inner := op.Offset(image.Pt(padX, padY)).Push(gtx.Ops)
 	call.Add(gtx.Ops)
 	inner.Pop()

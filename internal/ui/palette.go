@@ -206,6 +206,7 @@ var paletteSettings = []paletteSetting{
 	{"Writing", "Hand-drawn shapes", "", "sketch rough"},
 	{"Writing", "Default text style", "", "text font size bold italic typeface handwriting new"},
 	{"Writing", "Hide controls while typing", "", "text format bar controls selection hide show focused typing writing"},
+	{"Writing", "Format bar delay", "", "format bar delay timeout typing hide show controls"},
 	{"Writing", "Eraser removes", "", "eraser whole strokes partial"},
 	{"Writing", "Pen pointer", "", "cursor dot crosshair system mouse"},
 	{"Writing", "Keep buttons in view", "", "hide corners always show"},
