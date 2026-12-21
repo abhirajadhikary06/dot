@@ -38,6 +38,7 @@ for arch in $targets; do
 	<key>LSMinimumSystemVersion</key><string>${min}</string>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSDownloadsFolderUsageDescription</key><string>After an update, dot! moves its old installer from Downloads to the Trash.</string>
+	<key>NSMicrophoneUsageDescription</key><string>dot! uses your microphone to send your voice in live rooms.</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundleURLTypes</key>
 	<array>
