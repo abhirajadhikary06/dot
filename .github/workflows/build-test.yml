@@ -142,7 +142,7 @@ jobs:
           go-version-file: go.mod
       - name: Install audio libraries
         run: |
-          brew install pkg-config opus libopusfile
+          brew install pkg-config opus opusfile
           brew link opusfile 2>/dev/null || true
           brew link libogg 2>/dev/null || true
       - name: Build macOS app (${{ matrix.arch }})
