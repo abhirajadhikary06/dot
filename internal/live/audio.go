@@ -17,9 +17,10 @@ import (
 // decodes; the audio rides the room's existing Pion (WebRTC) connection as
 // an audio track next to the strokes data channel. No server involved.
 //
-// The microphone is off by default. SetMic(true) starts capture; muting
-// stops sending but keeps playing others. There is no echo cancellation
-// yet, so keep the room muted unless you want to talk.
+// The microphone is off by default. An audio track is attached to every
+// peer connection when it is created so SDP always negotiates audio;
+// SetMic(true) opens capture and begins sending without needing SDP
+// renegotiation. Muting stops sending but keeps playing others.
 
 const (
 	audioRate     = 48000
@@ -29,73 +30,101 @@ const (
 	maxPcm        = 2880 // biggest Opus frame: 60 ms at 48 kHz
 )
 
+type rxTrack struct {
+	q       chan []int16
+	pending []int16 // audio thread only: leftover samples from a partial frame
+}
+
 // mic is one session's audio: a single capture/playback device, one Opus
-// encoder for sending, one decoder per incoming track.
+// encoder for sending, and one decoder + jitter queue per incoming track.
 type mic struct {
 	mu      sync.Mutex
 	ctx     *malgo.AllocatedContext
 	dev     *malgo.Device
 	enc     *opus.Encoder
-	decs    map[*webrtc.TrackRemote]*opus.Decoder
-	sinks   map[*webrtc.TrackLocalStaticSample]struct{}
-	playQ   chan []byte // decoded PCM waiting for the speakers
-	pending []byte      // playback callback only: the rest of a partial buffer
-	on      bool        // unmuted: captured audio is being sent
-	started bool        // the audio device is running
+	sinks   map[*webrtc.PeerConnection]*webrtc.TrackLocalStaticSample
+	tracks  map[*webrtc.TrackRemote]*rxTrack
+	capBuf  []int16 // audio thread only: accumulates capture samples to frameSamples
+	on      bool    // unmuted: captured audio is being sent
+	started bool    // the audio device is running
+	duplex  bool    // true if capture + playback, false if playback-only
 }
 
 func newMic() *mic {
 	return &mic{
-		decs:  map[*webrtc.TrackRemote]*opus.Decoder{},
-		sinks: map[*webrtc.TrackLocalStaticSample]struct{}{},
-		playQ: make(chan []byte, 64),
+		sinks:  map[*webrtc.PeerConnection]*webrtc.TrackLocalStaticSample{},
+		tracks: map[*webrtc.TrackRemote]*rxTrack{},
 	}
 }
 
 // start lazily opens the audio device; safe to call repeatedly.
-func (m *mic) start() error {
+// If needCapture is false and opening a Duplex device fails (for example
+// because no microphone is attached or permission was denied), it falls
+// back to a Playback-only device so the user can still hear others.
+func (m *mic) start(needCapture bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.started {
-		return nil
+		if !needCapture || m.duplex {
+			return nil
+		}
+		// Upgrade from playback-only to duplex now that the user enabled the mic.
+		m.stopDeviceLocked()
 	}
 	ctx, err := malgo.InitContext(nil, malgo.ContextConfig{}, func(string) {})
 	if err != nil {
 		return err
 	}
-	enc, err := opus.NewEncoder(audioRate, audioChannels, opus.AppVoIP)
+	var enc *opus.Encoder
+	if needCapture {
+		enc, err = opus.NewEncoder(audioRate, audioChannels, opus.AppVoIP)
+		if err != nil {
+			_ = ctx.Uninit()
+			ctx.Free()
+			return err
+		}
+	}
+
+	openDev := func(dt malgo.DeviceType) (*malgo.Device, error) {
+		cfg := malgo.DefaultDeviceConfig(dt)
+		cfg.SampleRate = audioRate
+		cfg.Playback.Format = malgo.FormatS16
+		cfg.Playback.Channels = audioChannels
+		if dt == malgo.Duplex {
+			cfg.Capture.Format = malgo.FormatS16
+			cfg.Capture.Channels = audioChannels
+		}
+		cfg.Alsa.NoMMap = 1
+		dev, err := malgo.InitDevice(ctx.Context, cfg, malgo.DeviceCallbacks{Data: m.onAudio})
+		if err != nil {
+			return nil, err
+		}
+		if err := dev.Start(); err != nil {
+			dev.Uninit()
+			return nil, err
+		}
+		return dev, nil
+	}
+
+	isDuplex := true
+	dev, err := openDev(malgo.Duplex)
+	if err != nil && !needCapture {
+		isDuplex = false
+		dev, err = openDev(malgo.Playback)
+	}
 	if err != nil {
 		_ = ctx.Uninit()
 		ctx.Free()
 		return err
 	}
-	cfg := malgo.DefaultDeviceConfig(malgo.Duplex)
-	cfg.SampleRate = audioRate
-	cfg.Capture.Format = malgo.FormatS16
-	cfg.Capture.Channels = audioChannels
-	cfg.Playback.Format = malgo.FormatS16
-	cfg.Playback.Channels = audioChannels
-	cfg.Alsa.NoMMap = 1
-	dev, err := malgo.InitDevice(ctx.Context, cfg, malgo.DeviceCallbacks{Data: m.onAudio})
-	if err != nil {
-		_ = ctx.Uninit()
-		ctx.Free()
-		return err
+	if enc == nil {
+		enc, _ = opus.NewEncoder(audioRate, audioChannels, opus.AppVoIP)
 	}
-	if err := dev.Start(); err != nil {
-		dev.Uninit()
-		_ = ctx.Uninit()
-		ctx.Free()
-		return err
-	}
-	m.ctx, m.dev, m.enc, m.started = ctx, dev, enc, true
+	m.ctx, m.dev, m.enc, m.started, m.duplex = ctx, dev, enc, true, isDuplex
 	return nil
 }
 
-// shutdown stops the device and releases the audio context.
-func (m *mic) shutdown() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+func (m *mic) stopDeviceLocked() {
 	if m.dev != nil {
 		_ = m.dev.Stop()
 		m.dev.Uninit()
@@ -106,10 +135,18 @@ func (m *mic) shutdown() {
 		m.ctx.Free()
 		m.ctx = nil
 	}
-	m.started, m.on = false, false
+	m.started, m.duplex = false, false
 }
 
-// setOn unmutes (sends the microphone) or mutes (sends silence).
+// shutdown stops the device and releases the audio context.
+func (m *mic) shutdown() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.stopDeviceLocked()
+	m.on = false
+}
+
+// setOn unmutes (sends the microphone) or mutes (stops sending).
 func (m *mic) setOn(on bool) {
 	m.mu.Lock()
 	m.on = on
@@ -117,13 +154,13 @@ func (m *mic) setOn(on bool) {
 }
 
 // addSend adds an audio track to a link's peer connection. Call before the
-// offer or answer is created, so the SDP includes the audio.
+// offer or answer is created, so the SDP always negotiates audio.
 func (m *mic) addSend(pc *webrtc.PeerConnection) error {
 	track, err := webrtc.NewTrackLocalStaticSample(
 		webrtc.RTPCodecCapability{
-			MimeType:  webrtc.MimeTypeOpus,
-			ClockRate: audioRate,
-			Channels:  audioChannels,
+			MimeType:    webrtc.MimeTypeOpus,
+			ClockRate:   audioRate,
+			Channels:    audioChannels,
 			SDPFmtpLine: "minptime=10;useinbandfec=1",
 		},
 		"audio", "dot! microphone")
@@ -134,13 +171,20 @@ func (m *mic) addSend(pc *webrtc.PeerConnection) error {
 		return err
 	}
 	m.mu.Lock()
-	m.sinks[track] = struct{}{}
+	m.sinks[pc] = track
 	on := m.on
 	m.mu.Unlock()
 	if on {
-		return m.start()
+		return m.start(true)
 	}
 	return nil
+}
+
+// removeSend drops a peer connection's audio sink when the link closes.
+func (m *mic) removeSend(pc *webrtc.PeerConnection) {
+	m.mu.Lock()
+	delete(m.sinks, pc)
+	m.mu.Unlock()
 }
 
 // receive plays one incoming audio track: Opus decode into the speakers.
@@ -149,13 +193,19 @@ func (m *mic) receive(track *webrtc.TrackRemote) {
 	if err != nil {
 		return
 	}
+	rt := &rxTrack{q: make(chan []int16, 16)}
 	m.mu.Lock()
-	m.decs[track] = dec
+	m.tracks[track] = rt
 	m.mu.Unlock()
-	if err := m.start(); err != nil {
-		return
-	}
+
+	_ = m.start(false)
+
 	go func() {
+		defer func() {
+			m.mu.Lock()
+			delete(m.tracks, track)
+			m.mu.Unlock()
+		}()
 		pcm := make([]int16, maxPcm)
 		for {
 			pkt, _, err := track.ReadRTP()
@@ -166,9 +216,19 @@ func (m *mic) receive(track *webrtc.TrackRemote) {
 			if err != nil || n == 0 {
 				continue
 			}
+			frame := make([]int16, n)
+			copy(frame, pcm[:n])
 			select {
-			case m.playQ <- pcmBytes(pcm[:n]):
-			default: // speakers lagging: drop rather than pile up
+			case rt.q <- frame:
+			default: // speakers lagging: drop oldest frame rather than piling up
+				select {
+				case <-rt.q:
+				default:
+				}
+				select {
+				case rt.q <- frame:
+				default:
+				}
 			}
 		}
 	}()
@@ -181,22 +241,31 @@ func (m *mic) onAudio(out, in []byte, frames uint32) {
 
 	m.mu.Lock()
 	on := m.on
+	enc := m.enc
 	m.mu.Unlock()
-	if !on || len(in) == 0 {
+	if !on || enc == nil || len(in) == 0 {
+		m.capBuf = m.capBuf[:0]
 		return
 	}
-	pcm := bytesToPcm(in)
+	// Accumulate captured samples across callbacks: OS backends (e.g. WASAPI
+	// 480 frames, CoreAudio 512 frames) often deliver fewer than frameSamples
+	// (960) per callback.
+	m.capBuf = appendBytesToPcm(m.capBuf, in)
+	if len(m.capBuf) < frameSamples {
+		return
+	}
 	buf := make([]byte, 4000)
-	for len(pcm) >= frameSamples {
-		frame, rest := pcm[:frameSamples], pcm[frameSamples:]
-		pcm = rest
-		n, err := m.enc.Encode(frame, buf)
+	for len(m.capBuf) >= frameSamples {
+		frame := m.capBuf[:frameSamples]
+		n, err := enc.Encode(frame, buf)
+		copy(m.capBuf, m.capBuf[frameSamples:])
+		m.capBuf = m.capBuf[:len(m.capBuf)-frameSamples]
 		if err != nil || n == 0 {
 			continue
 		}
 		m.mu.Lock()
 		sinks := make([]*webrtc.TrackLocalStaticSample, 0, len(m.sinks))
-		for t := range m.sinks {
+		for _, t := range m.sinks {
 			sinks = append(sinks, t)
 		}
 		m.mu.Unlock()
@@ -208,45 +277,70 @@ func (m *mic) onAudio(out, in []byte, frames uint32) {
 	}
 }
 
-// play fills the output buffer from the queue, silence when nothing is queued.
+// play mixes all active incoming audio tracks into out, or silence when idle.
 func (m *mic) play(out []byte, frames uint32) {
 	if len(out) == 0 {
 		return
 	}
-	need := int(frames) * 2 // S16 mono, two bytes per sample
-	if need > len(out) {
-		need = len(out)
+	need := int(frames)
+	if max := len(out) / 2; need > max {
+		need = max
 	}
-	for pos := 0; pos < need; {
-		if len(m.pending) == 0 {
-			select {
-			case b := <-m.playQ:
-				m.pending = b
-			default:
-				for i := pos; i < need; i++ {
-					out[i] = 0
+	if need == 0 {
+		return
+	}
+
+	m.mu.Lock()
+	tracks := make([]*rxTrack, 0, len(m.tracks))
+	for _, rt := range m.tracks {
+		tracks = append(tracks, rt)
+	}
+	m.mu.Unlock()
+
+	if len(tracks) == 0 {
+		clear(out[:need*2])
+		return
+	}
+
+	mix := make([]int32, need)
+	for _, rt := range tracks {
+		for pos := 0; pos < need; {
+			if len(rt.pending) == 0 {
+				select {
+				case b := <-rt.q:
+					rt.pending = b
+				default:
+					pos = need
+					continue
 				}
-				return
 			}
+			n := need - pos
+			if n > len(rt.pending) {
+				n = len(rt.pending)
+			}
+			for i := 0; i < n; i++ {
+				mix[pos+i] += int32(rt.pending[i])
+			}
+			pos += n
+			rt.pending = rt.pending[n:]
 		}
-		n := copy(out[pos:need], m.pending)
-		pos += n
-		m.pending = m.pending[n:]
+	}
+
+	for i, v := range mix {
+		if v > 32767 {
+			v = 32767
+		} else if v < -32768 {
+			v = -32768
+		}
+		s := int16(v)
+		out[2*i], out[2*i+1] = byte(s), byte(s>>8)
 	}
 }
 
-func bytesToPcm(b []byte) []int16 {
-	pcm := make([]int16, len(b)/2)
-	for i := range pcm {
-		pcm[i] = int16(b[2*i]) | int16(b[2*i+1])<<8
+func appendBytesToPcm(dst []int16, b []byte) []int16 {
+	n := len(b) / 2
+	for i := 0; i < n; i++ {
+		dst = append(dst, int16(b[2*i])|int16(b[2*i+1])<<8)
 	}
-	return pcm
-}
-
-func pcmBytes(pcm []int16) []byte {
-	b := make([]byte, len(pcm)*2)
-	for i, s := range pcm {
-		b[2*i], b[2*i+1] = byte(s), byte(s>>8)
-	}
-	return b
+	return dst
 }
