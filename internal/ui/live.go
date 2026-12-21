@@ -1189,7 +1189,7 @@ func (a *App) reactionBar() layout.Widget {
 		for i, em := range reactionEmojis {
 			idx, emoji := i, em
 			ws = append(ws, func(gtx C) D {
-				return a.chip(gtx, &s.reactBtns[idx], emoji, false)
+				return a.reactionChip(gtx, &s.reactBtns[idx], emoji)
 			})
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -1231,22 +1231,24 @@ func (a *App) liveReactions(gtx C) {
 		baseY := gtx.Constraints.Max.Y - gtx.Dp(84) - rise
 		col := r.from.ColorOf()
 		col.A = alpha
-		txtCol := cText
-		txtCol.A = alpha
 		bg := cSurface
 		bg.A = uint8(float32(0xec) * float32(alpha) / 255)
 		border := cBorder
 		border.A = alpha
 
-		m := recordWidget(gtx, func(gtx C) D {
+		pillGtx := gtx
+		pillGtx.Constraints.Min = image.Point{}
+		m := recordWidget(pillGtx, func(gtx C) D {
 			return layout.Inset{Top: 5, Bottom: 5, Left: 9, Right: 10}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return a.text(gtx, r.emoji, txtCol, 16) }),
+					layout.Rigid(func(gtx C) D { return a.drawReactionEmoji(gtx, gtx.Dp(20), r.emoji, alpha) }),
 					layout.Rigid(layout.Spacer{Width: 6}.Layout),
 					layout.Rigid(func(gtx C) D { return a.text(gtx, r.from.First(), col, 12) }),
 				)
 			})
 		})
+		baseX = min(baseX, max(gtx.Dp(12), gtx.Constraints.Max.X-m.dims.Size.X-gtx.Dp(12)))
+		baseX = max(gtx.Dp(12), baseX)
 		t := offset(gtx, baseX, baseY)
 		rc := image.Rectangle{Max: m.dims.Size}
 		paint.FillShape(gtx.Ops, bg, clip.UniformRRect(rc, gtx.Dp(14)).Op(gtx.Ops))
