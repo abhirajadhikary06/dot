@@ -75,6 +75,7 @@ type liveState struct {
 	code                         widget.Editor // a room's code, to join
 	list                         widget.List
 	allWrite                     widget.Bool
+	mic                          widget.Bool // the live room's microphone
 	peerWrites                   map[string]*widget.Bool
 	chatEd                       widget.Editor
 	chatSend                     widget.Clickable
@@ -726,6 +727,13 @@ func (a *App) livePanel(gtx C) D {
 		} else if !s.s.CanWrite() {
 			parts = append(parts, words("View only: the host has turned off editing for you.", cMuted), gap(8))
 		}
+		parts = append(parts, func(gtx C) D {
+			s.mic.Value = s.s.MicOn()
+			if s.mic.Update(gtx) {
+				s.s.SetMic(s.mic.Value)
+			}
+			return a.toggle(gtx, &s.mic, "Microphone (others hear you)")
+		}, gap(8))
 		parts = append(parts, a.peopleList(s.s.People())...)
 		parts = append(parts, gap(8), rule, gap(10), a.chatBox(), gap(10), rule, gap(12))
 		if s.s.Hosting() {

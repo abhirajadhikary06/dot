@@ -23,8 +23,19 @@ const (
 var errTooSlow = errors.New("the other computer isn't keeping up")
 
 // api makes the WebRTC connections (tests use one that also connects
-// over this computer's loopback).
-var api = webrtc.NewAPI()
+// over this computer's loopback). The media engine registers the codecs,
+// including Opus, so live rooms can carry microphone audio as well as the
+// strokes data channel.
+var api = newAPI()
+
+func newAPI(opts ...func(*webrtc.API)) *webrtc.API {
+	m := &webrtc.MediaEngine{}
+	if err := m.RegisterDefaultCodecs(); err != nil {
+		panic(err)
+	}
+	opts = append([]func(*webrtc.API){webrtc.WithMediaEngine(m)}, opts...)
+	return webrtc.NewAPI(opts...)
+}
 
 func newPC(ice []webrtc.ICEServer) (*webrtc.PeerConnection, error) {
 	return api.NewPeerConnection(webrtc.Configuration{ICEServers: ice})

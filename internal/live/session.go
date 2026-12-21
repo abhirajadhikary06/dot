@@ -65,6 +65,8 @@ type Session struct {
 	sent            []sentMsg  // what this computer sent lately (see Recent)
 	chat            []ChatMsg  // ephemeral in-session chat, cleared on End/Leave
 	reactions       []Reaction // transient emoji reactions, cleared on TakeReactions / End
+	micOn           bool       // the microphone is unmuted
+	mic             *mic       // this computer's audio, created on first use
 }
 
 // ChatMsg is one ephemeral chat message in a live room (never persisted).
@@ -107,6 +109,50 @@ func (s *Session) Host() Person {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.host
+}
+
+// audio returns the session's microphone state, creating it on first use.
+// It opens no devices: capture starts only when the mic is turned on.
+func (s *Session) audio() *mic {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.mic == nil {
+		s.mic = newMic()
+	}
+	return s.mic
+}
+
+// MicOn reports whether the microphone is unmuted.
+func (s *Session) MicOn() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.micOn
+}
+
+// SetMic unmutes or mutes the microphone. Unmuting starts the audio device;
+// links made later get an audio track when they connect. Muting stops
+// sending but keeps playing the others.
+//
+// A track is added when a link connects, so enable the mic before joining
+// (or before a new person joins): adding audio to an already-connected link
+// would need renegotiation, which is not done here.
+func (s *Session) SetMic(on bool) {
+	s.mu.Lock()
+	s.micOn = on
+	s.mu.Unlock()
+	a := s.audio()
+	if on {
+		if err := a.start(); err != nil {
+			s.note("Microphone unavailable: %v", err)
+			s.mu.Lock()
+			s.micOn = false
+			s.mu.Unlock()
+			return
+		}
+		a.setOn(true)
+		return
+	}
+	a.setOn(false)
 }
 
 // CanWrite reports whether this participant is allowed to edit the notebook.
@@ -386,6 +432,11 @@ func (s *Session) offerTo(host Person) (*link, error) {
 		return nil, err
 	}
 	l := s.newLink(pc, host)
+	if s.MicOn() {
+		if err := s.audio().addSend(pc); err != nil {
+			s.note("Microphone: %v", err)
+		}
+	}
 	l.onOpen = func(l *link) {
 		s.mu.Lock()
 		me, back := s.Me, s.state == Moving
@@ -428,6 +479,11 @@ func (s *Session) newLink(pc *webrtc.PeerConnection, who Person) *link {
 	l := newLink(pc, who)
 	l.onMsg = s.received
 	l.onEnd = s.lost
+	pc.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
+		if track.Kind() == webrtc.RTPCodecTypeAudio {
+			s.audio().receive(track)
+		}
+	})
 	pc.OnConnectionStateChange(func(st webrtc.PeerConnectionState) {
 		if st == webrtc.PeerConnectionStateFailed || st == webrtc.PeerConnectionStateClosed {
 			l.close()
@@ -536,6 +592,11 @@ func (s *Session) answer(sg Signal) {
 	}
 	s.wake()
 	err = pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: sg.Data})
+	if err == nil && s.MicOn() {
+		if err := s.audio().addSend(pc); err != nil {
+			s.note("Microphone: %v", err)
+		}
+	}
 	var ans webrtc.SessionDescription
 	if err == nil {
 		ans, err = pc.CreateAnswer(nil)
@@ -1028,6 +1089,7 @@ func (s *Session) End() {
 	s.reactions = nil
 	s.mu.Unlock()
 	unregister(s)
+	s.audio().shutdown()
 	go func() {
 		time.Sleep(300 * time.Millisecond) // let the goodbye go
 		for _, l := range links {
@@ -1065,6 +1127,7 @@ func (s *Session) Leave() {
 	s.reactions = nil
 	s.mu.Unlock()
 	unregister(s)
+	s.audio().shutdown()
 	go func() {
 		time.Sleep(300 * time.Millisecond) // let the goodbye go
 		for _, l := range links {
@@ -1088,6 +1151,7 @@ func (s *Session) end(why string) {
 	}
 	s.mu.Unlock()
 	unregister(s)
+	s.audio().shutdown()
 	for _, l := range links {
 		l.close()
 	}

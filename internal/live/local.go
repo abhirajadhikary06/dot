@@ -120,5 +120,5 @@ func UseLoopback() {
 	var se webrtc.SettingEngine
 	se.SetIncludeLoopbackCandidate(true)
 	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
-	api = webrtc.NewAPI(webrtc.WithSettingEngine(se))
+	api = newAPI(webrtc.WithSettingEngine(se))
 }
