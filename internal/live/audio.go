@@ -158,9 +158,10 @@ func (m *mic) setOn(on bool) {
 func (m *mic) addSend(pc *webrtc.PeerConnection) error {
 	track, err := webrtc.NewTrackLocalStaticSample(
 		webrtc.RTPCodecCapability{
-			MimeType:    webrtc.MimeTypeOpus,
-			ClockRate:   audioRate,
-			Channels:    audioChannels,
+			MimeType:  webrtc.MimeTypeOpus,
+			ClockRate: audioRate,
+			// Opus SDP uses two channels even though the PCM is mono.
+			Channels:    2,
 			SDPFmtpLine: "minptime=10;useinbandfec=1",
 		},
 		"audio", "dot! microphone")
