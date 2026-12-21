@@ -64,7 +64,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc pkg-config libwayland-dev libx11-dev libx11-xcb-dev \
             libxkbcommon-x11-dev libgles2-mesa-dev libegl1-mesa-dev libffi-dev \
-            libxcursor-dev libvulkan-dev
+            libxcursor-dev libvulkan-dev libopus-dev libopusfile-dev libogg-dev
       - name: Build
         run: VERSION="${TAG#v}" ./scripts/build-linux.sh
       - name: Add to the release
@@ -200,6 +200,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+
+      - name: Install audio libraries
+        run: |
+          brew install pkg-config opus libopusfile
+          brew link opusfile 2>/dev/null || true
+          brew link libogg 2>/dev/null || true
 
       # ── Optional: import Developer ID cert from secrets ────────────────────
       - name: Import Developer ID certificate
