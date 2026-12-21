@@ -106,6 +106,10 @@ jobs:
             make install
             cd /tmp/win32-src
           done
+          # Static Windows libs: expose their dependencies to pkg-config,
+          # so the final link finds ogg/opus/m.
+          sed -i 's|^Libs: \(.*\)|Libs: \1 -lm|' /tmp/win32/lib/pkgconfig/opus.pc
+          sed -i 's|^Libs: \(.*\)|Libs: \1 -lopus -logg|' /tmp/win32/lib/pkgconfig/opusfile.pc
       - name: Build Windows binaries (amd64 + arm64)
         run: WINDOWS_AUDIO=1 WINDOWS_PREFIX=/tmp/win32 VERSION="0.0.0-test" ./scripts/build-windows.sh
       - name: Verify outputs exist
