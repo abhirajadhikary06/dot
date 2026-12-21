@@ -41,7 +41,7 @@ func emojiPoly(gtx C, col color.NRGBA, s float32, pts ...[2]float32) {
 	p.Begin(gtx.Ops)
 	p.MoveTo(f32.Pt(pts[0][0]*s, pts[0][1]*s))
 	for _, pt := range pts[1:] {
-		p.LineTo(f32.Pt(pt[0]*s, pt[1][1]*s))
+		p.LineTo(f32.Pt(pt[0]*s, pt[1]*s))
 	}
 	p.Close()
 	paint.FillShape(gtx.Ops, col, clip.Outline{Path: p.End()}.Op())
