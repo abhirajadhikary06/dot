@@ -100,6 +100,7 @@ jobs:
             cd "/tmp/win32-src/$d"
             EXTRA=""
             if [ "$d" = "opus-1.5.2" ]; then EXTRA="--disable-extra-programs"; fi
+            if [ "$d" = "opusfile-0.12" ]; then EXTRA="--disable-http"; fi
             ./configure --host=x86_64-w64-mingw32 --prefix=/tmp/win32 --disable-shared --enable-static $EXTRA
             make -j"$(nproc)"
             make install
