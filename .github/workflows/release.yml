@@ -138,8 +138,27 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Install MinGW and Windows audio libraries
+        run: |
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64 pkg-config curl ca-certificates
+          mkdir -p /tmp/win32 /tmp/win32-src
+          cd /tmp/win32-src
+          curl -fsSL https://downloads.xiph.org/releases/ogg/libogg-1.3.5.tar.gz -o libogg.tar.gz
+          curl -fsSL https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz -o opus.tar.gz
+          curl -fsSL https://downloads.xiph.org/releases/opus/opusfile-0.12.tar.gz -o opusfile.tar.gz
+          tar xzf libogg.tar.gz
+          tar xzf opus.tar.gz
+          tar xzf opusfile.tar.gz
+          export PKG_CONFIG_PATH=/tmp/win32/lib/pkgconfig
+          for d in libogg-1.3.5 opus-1.5.2 opusfile-0.12; do
+            cd "/tmp/win32-src/$d"
+            ./configure --host=x86_64-w64-mingw32 --prefix=/tmp/win32 --disable-shared --enable-static
+            make -j"$(nproc)"
+            make install
+            cd /tmp/win32-src
+          done
       - name: Build Windows binaries (amd64 + arm64)
-        run: VERSION="${TAG#v}" ./scripts/build-windows.sh
+        run: WINDOWS_AUDIO=1 WINDOWS_PREFIX=/tmp/win32 VERSION="${TAG#v}" ./scripts/build-windows.sh
 
       # ── Code-sign if the PFX secret is present ─────────────────────────────
       # Set secrets DOT_WINDOWS_CERT_PFX (base64-encoded .pfx) and
