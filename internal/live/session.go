@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -129,22 +130,23 @@ func (s *Session) MicOn() bool {
 	return s.micOn
 }
 
+var errNoMic = errors.New("microphone audio is not available on this platform")
+
 // SetMic unmutes or mutes the microphone. Unmuting starts the audio device;
-// links made later get an audio track when they connect. Muting stops
-// sending but keeps playing the others.
+// Muting stops sending but keeps playing the others.
 //
-// A track is added when a link connects, so enable the mic before joining
-// (or before a new person joins): adding audio to an already-connected link
-// would need renegotiation, which is not done here.
+// Every peer connection gets a local audio track when created so SDP always
+// negotiates audio; toggling the mic on/off works at any time without
+// needing SDP renegotiation.
 func (s *Session) SetMic(on bool) {
 	s.mu.Lock()
 	s.micOn = on
 	s.mu.Unlock()
 	a := s.audio()
 	if on {
-		if err := a.start(); err != nil {
-			s.note("Microphone unavailable: %v", err)
+		if err := a.start(true); err != nil {
 			s.mu.Lock()
+			s.note("Microphone unavailable: %v", err)
 			s.micOn = false
 			s.mu.Unlock()
 			return
@@ -432,10 +434,10 @@ func (s *Session) offerTo(host Person) (*link, error) {
 		return nil, err
 	}
 	l := s.newLink(pc, host)
-	if s.MicOn() {
-		if err := s.audio().addSend(pc); err != nil {
-			s.note("Microphone: %v", err)
-		}
+	if err := s.audio().addSend(pc); err != nil && !errors.Is(err, errNoMic) {
+		s.mu.Lock()
+		s.note("Microphone: %v", err)
+		s.mu.Unlock()
 	}
 	l.onOpen = func(l *link) {
 		s.mu.Lock()
@@ -486,6 +488,7 @@ func (s *Session) newLink(pc *webrtc.PeerConnection, who Person) *link {
 	})
 	pc.OnConnectionStateChange(func(st webrtc.PeerConnectionState) {
 		if st == webrtc.PeerConnectionStateFailed || st == webrtc.PeerConnectionStateClosed {
+			s.audio().removeSend(pc)
 			l.close()
 		}
 	})
@@ -592,9 +595,11 @@ func (s *Session) answer(sg Signal) {
 	}
 	s.wake()
 	err = pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: sg.Data})
-	if err == nil && s.MicOn() {
-		if err := s.audio().addSend(pc); err != nil {
-			s.note("Microphone: %v", err)
+	if err == nil {
+		if aerr := s.audio().addSend(pc); aerr != nil && !errors.Is(aerr, errNoMic) {
+			s.mu.Lock()
+			s.note("Microphone: %v", aerr)
+			s.mu.Unlock()
 		}
 	}
 	var ans webrtc.SessionDescription
