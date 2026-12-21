@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { Download } from "lucide-react";
 import BlankCanvas from "./BlankCanvas";
 import HeroIntro from "./HeroIntro";
-import { DOWNLOADS, REPO } from "@/lib/data";
+import { DOWNLOADS, PRODUCT_HUNT, REPO } from "@/lib/data";
 import { GithubIcon, useOS } from "./ui";
 
 const words = ["Notes", "that", "feel", "like"];
@@ -81,6 +81,10 @@ export default function Hero() {
           </a>
           <a className="btn btn-ghost" href={REPO} target="_blank" rel="noreferrer">
             <GithubIcon size={18} /> Star on GitHub
+          </a>
+          <a href={PRODUCT_HUNT.badgeHref} target="_blank" rel="noopener" style={{ display: "inline-flex", alignItems: "center" }} aria-label="dot! on Product Hunt">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={PRODUCT_HUNT.badgeImg} alt="dot! on Product Hunt" style={{ height: 44, width: "auto" }} />
           </a>
         </motion.div>
 

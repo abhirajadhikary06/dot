@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react";
 import { Apple, Download as DownloadIcon, Monitor, Smartphone, Tablet, Terminal } from "lucide-react";
-import { DOWNLOADS, RELEASES, REPO, VERSION, type OS } from "@/lib/data";
+import { DOWNLOADS, PRODUCT_HUNT, RELEASES, REPO, VERSION, type OS } from "@/lib/data";
 import { GithubIcon, Logo, Reveal, useOS } from "./ui";
 
 const OS_ICON: Record<OS, React.ReactNode> = { mac: <Apple size={20} />, windows: <Monitor size={20} />, linux: <Terminal size={20} />, android: <Tablet size={20} />, phone: <Smartphone size={20} /> };
@@ -54,6 +54,10 @@ export default function Download() {
             <a className="btn btn-ghost" href={RELEASES} target="_blank" rel="noreferrer">All releases</a>
             <a className="btn btn-ghost" href={REPO} target="_blank" rel="noreferrer"><GithubIcon size={17} /> Source on GitHub</a>
           </div>
+          <a href={PRODUCT_HUNT.badgeHref} target="_blank" rel="noopener" style={{ display: "inline-block", marginTop: 26 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={PRODUCT_HUNT.badgeImg} alt="dot! on Product Hunt" width={250} height={54} style={{ width: 250, height: 54 }} />
+          </a>
         </Reveal>
       </div>
       <style>{`
