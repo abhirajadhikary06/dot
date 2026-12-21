@@ -1,5 +1,6 @@
 import Nav from "@/components/Nav";
 import Hero from "@/components/Hero";
+import UseCases from "@/components/UseCases";
 import Features from "@/components/Features";
 import WhatsNew from "@/components/WhatsNew";
 import Analytics from "@/components/Analytics";
@@ -17,6 +18,7 @@ export default function Page() {
       <Nav />
       <main>
         <Hero />
+        <UseCases />
         <Features />
         <WhatsNew />
         <Analytics />

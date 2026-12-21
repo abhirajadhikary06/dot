@@ -1,10 +1,10 @@
 "use client";
 
-import { motion, useScroll, useTransform } from "motion/react";
-import { useRef } from "react";
-import { ArrowDown, Download } from "lucide-react";
-import EditorReplica from "./EditorReplica";
-import { DOWNLOADS, PRODUCT_HUNT, REPO, VERSION } from "@/lib/data";
+import { motion } from "motion/react";
+import { Download } from "lucide-react";
+import BlankCanvas from "./BlankCanvas";
+import HeroIntro from "./HeroIntro";
+import { DOWNLOADS, REPO } from "@/lib/data";
 import { GithubIcon, useOS } from "./ui";
 
 const words = ["Notes", "that", "feel", "like"];
@@ -12,33 +12,31 @@ const words = ["Notes", "that", "feel", "like"];
 export default function Hero() {
   const os = useOS();
   const best = DOWNLOADS.find((d) => d.os === (os ?? "mac")) ?? DOWNLOADS[0];
-  const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const tilt = useTransform(scrollYProgress, [0, 0.5], [14, 0]);
-  const lift = useTransform(scrollYProgress, [0, 0.5], [40, 0]);
-  const scale = useTransform(scrollYProgress, [0, 0.5], [0.94, 1]);
 
   return (
-    <header ref={ref} style={{ position: "relative", paddingTop: "clamp(108px, 14vw, 150px)", overflow: "hidden" }}>
-      <div className="aurora" />
-      <div className="grid-bg" />
-      <div className="wrap" style={{ position: "relative", textAlign: "center" }}>
-        <motion.a
-          href="#new"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          style={{
-            display: "inline-flex", alignItems: "center", gap: 10, padding: "6px 14px 6px 6px", borderRadius: 999,
-            background: "rgba(255,255,255,.05)", border: "1px solid var(--line-2)", fontSize: 13.5, color: "var(--muted)",
-          }}
-        >
-          <span style={{ background: "var(--grad)", color: "#fff", fontWeight: 700, fontSize: 12, padding: "3px 10px", borderRadius: 999, whiteSpace: "nowrap" }}>New in {VERSION}</span>
-          Sticker packs, image stickers &amp; a download button on every sticker
-          <span aria-hidden>→</span>
-        </motion.a>
+    <header style={{ position: "relative", minHeight: "100svh", overflow: "hidden" }}>
+      {/* The blank dot! page — writable with a mouse or pen */}
+      <BlankCanvas />
 
-        <h1 style={{ fontSize: "clamp(46px, 8.4vw, 112px)", lineHeight: 0.95, letterSpacing: "-0.05em", fontWeight: 800, margin: "26px 0 0" }}>
+      {/* Headline + CTA float above the page; clicks pass through to the canvas */}
+      <div
+        style={{
+          position: "absolute", inset: 0, zIndex: 2, pointerEvents: "none",
+          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center",
+          padding: "96px 16px 140px",
+        }}
+      >
+        {/* one soft glow for depth */}
+        <div
+          aria-hidden
+          style={{
+            position: "absolute", inset: 0, pointerEvents: "none",
+            background: "radial-gradient(45% 40% at 50% 35%, rgba(139,92,246,.14), transparent 70%)",
+          }}
+        />
+        <HeroIntro />
+
+        <h1 style={{ fontSize: "clamp(38px, 5.5vw, 68px)", lineHeight: 0.98, letterSpacing: "-0.05em", fontWeight: 800, margin: 0 }}>
           {words.map((w, i) => (
             <motion.span
               key={w}
@@ -67,17 +65,16 @@ export default function Hero() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.7 }}
-          style={{ margin: "26px auto 0" }}
+          style={{ margin: "22px auto 0", maxWidth: 560 }}
         >
-          A fast, free handwriting notebook for Mac, Windows, Linux and Android tablets and phones. Nine pens with real pressure, diagrams that snap,
-          graphs and tables, PDFs you can write on, and a Leaderboard for the hours you put in. It opens your Xournal++ notebooks as they are.
+          A free, offline canvas for <b style={{ color: "var(--text)" }}>notes, diagrams and PDFs</b> — no pen tablet needed.
         </motion.p>
 
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.85 }}
-          style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 34 }}
+          style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 30, pointerEvents: "auto" }}
         >
           <a className="btn btn-primary" href={best.href}>
             <Download size={18} /> Download for {os === "windows" ? "Windows" : os === "linux" ? "Linux" : os === "android" || os === "phone" ? "Android" : "Mac"}
@@ -86,42 +83,21 @@ export default function Hero() {
             <GithubIcon size={18} /> Star on GitHub
           </a>
         </motion.div>
+
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 1.1 }}
-          style={{ color: "var(--faint)", fontSize: 13, marginTop: 14 }}
+          transition={{ delay: 1.2 }}
+          style={{ marginTop: 18, color: "var(--muted)", fontSize: 14 }}
         >
-          v{VERSION} · {best.size} · free, no ads · <a href="#download" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>other platforms</a>
+          ✍️ This page is live — draw on it with your mouse.
         </motion.p>
-        <motion.a
-          href={PRODUCT_HUNT.badgeHref}
-          target="_blank"
-          rel="noopener"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 1.2, duration: 0.6 }}
-          whileHover={{ y: -2 }}
-          style={{ display: "inline-block", marginTop: 22 }}
-        >
-          <img src={PRODUCT_HUNT.badgeImg} alt="dot! on Product Hunt" width={250} height={54} style={{ width: 250, height: 54 }} />
-        </motion.a>
       </div>
-
-      <div className="wrap" style={{ position: "relative", marginTop: 64, perspective: 1600 }}>
-        <motion.div
-          initial={{ opacity: 0, y: 80 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1.2, delay: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <motion.div style={{ rotateX: tilt, y: lift, scale, transformOrigin: "50% 0%" }}>
-            <EditorReplica />
-          </motion.div>
-        </motion.div>
-        <p style={{ textAlign: "center", color: "var(--muted)", fontSize: 14, marginTop: 22, display: "flex", gap: 8, justifyContent: "center", alignItems: "center", flexWrap: "wrap" }}>
-          <ArrowDown size={15} /> This is a live replica. Write on it, press <kbd>F</kbd> for focus mode, <kbd>1</kbd>–<kbd>9</kbd> to switch pens, <kbd>E</kbd> to erase.
-        </p>
-      </div>
+      <style>{`
+        @media (max-width: 700px) { .hero-intro { display: none; } }
+        .hero-cursor { opacity: 0; animation-name: heroCursorLife; animation-timing-function: linear; animation-fill-mode: forwards; }
+        @keyframes heroCursorLife { 0% { opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+      `}</style>
     </header>
   );
 }

@@ -7,6 +7,7 @@ import { DOWNLOADS } from "@/lib/data";
 import { Logo, Wordmark, useOS } from "./ui";
 
 const LINKS = [
+  { label: "Use cases", href: "#use-cases" },
   { label: "Features", href: "#features" },
   { label: "What's new", href: "#new" },
   { label: "Analytics", href: "#analytics" },
@@ -19,15 +20,15 @@ export default function Nav() {
   const os = useOS();
   const best = DOWNLOADS.find((d) => d.os === (os ?? "mac")) ?? DOWNLOADS[0];
   const { scrollY } = useScroll();
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(true);
   const [open, setOpen] = useState(false);
 
+  // No header at the very top of the page — it slides in once you scroll.
+  useEffect(() => { setHidden(window.scrollY < 120); }, []);
+
   useMotionValueEvent(scrollY, "change", (y) => {
-    const prev = scrollY.getPrevious() ?? 0;
-    const hide = y > 400 && y > prev + 4;
-    setHidden(hide);
-    if (hide) setOpen(false);
-    if (y < prev - 4) setHidden(false);
+    setHidden(y < 120);
+    if (y < 120) setOpen(false);
   });
 
   useEffect(() => {
